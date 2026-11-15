@@ -406,14 +406,36 @@ export class SpreadVisualizer {
         font-family: monospace;
       `;
 
+      // Spread label in the middle
+      const spreadLabel = document.createElement('div');
+      spreadLabel.className = 'omni-spread-mid-badge';
+      spreadLabel.style.cssText = `
+        position: absolute;
+        right: 80px;
+        transform: translateY(-50%);
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        color: var(--vela-fg-bright, #f8fafc);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 3px;
+        pointer-events: none;
+        z-index: 6;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+        display: none;
+        font-family: monospace;
+      `;
+
       host.appendChild(svg);
       host.appendChild(askLabel);
       host.appendChild(bidLabel);
+      host.appendChild(spreadLabel);
 
       this.overlaySvg = svg;
       this.askLabel = askLabel;
       this.bidLabel = bidLabel;
-      this.spreadLabel = null;
+      this.spreadLabel = spreadLabel;
     }
   }
 
@@ -542,6 +564,13 @@ export class SpreadVisualizer {
       this.bidLabel.textContent = `Bid ${bid.toFixed(digits)}`;
       this.bidLabel.style.top = `${yBid}px`;
       this.bidLabel.style.display = 'block';
+
+      if (this.spreadLabel) {
+        const midY = (yAsk + yBid) / 2;
+        this.spreadLabel.textContent = `Spread ${spreadPips} pips`;
+        this.spreadLabel.style.top = `${midY}px`;
+        this.spreadLabel.style.display = 'block';
+      }
     }
   }
 
@@ -568,6 +597,8 @@ export class SpreadVisualizer {
     this.askLabel = null;
     this.bidLabel?.remove();
     this.bidLabel = null;
+    this.spreadLabel?.remove();
+    this.spreadLabel = null;
     this.spreadLabel?.remove();
     this.spreadLabel = null;
   }

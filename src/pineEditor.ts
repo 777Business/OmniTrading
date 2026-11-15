@@ -374,6 +374,12 @@ export class PineScriptEditor {
       const indName = nameInput.value.trim() || 'Custom Indicator';
       setStatus('Compiling and running Pine Script...');
       try {
+        // Remove existing indicator with same name on this chart to avoid duplicates
+        const existing = activeCell.chart?.indicators?.()?.find((h: any) => (h.title || h.name) === indName);
+        if (existing) {
+          try { existing.remove(); } catch {}
+        }
+
         let handle: any = null;
         if (typeof (activeCell as any).addManifestInstance === 'function') {
           handle = (activeCell as any).addManifestInstance({ name: indName, script: code, language: 'pine' });

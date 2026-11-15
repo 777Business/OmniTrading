@@ -356,9 +356,10 @@ export function addChartCell(
     }
 
     const sourceBars = Number((sourceCell as any)?.bars) || Number((sourceCell as any)?.state?.bars) || 1000;
+    const newTf = getComplimentaryTimeframe(sourceTf);
     const seed = {
       symbol: sourceSymbol,
-      timeframe: sourceTf,
+      timeframe: newTf,
       bars: Math.max(1000, sourceBars),
       chartStyle: sourcePriceStyle,
       priceStyle: sourcePriceStyle,

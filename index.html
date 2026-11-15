@@ -1209,6 +1209,112 @@
         margin-top: 4px;
       }
 
+      /* ---- TradingView Quick Timeframe Switcher ---- */
+      .tv-quick-tf-modal {
+        position: fixed;
+        top: 20%;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10002;
+        background: #1e222d;
+        border: 1px solid #2a2e39;
+        border-radius: 8px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
+        padding: 16px;
+        width: 220px;
+        display: flex;
+        flex-direction: column;
+        animation: omni-fade-in 0.1s ease-out;
+      }
+      .tv-quick-tf-title {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #787b86;
+        margin-bottom: 10px;
+      }
+      .tv-quick-tf-input {
+        width: 100%;
+        background: #131722;
+        border: 1px solid #2962ff;
+        color: #ffffff;
+        font-size: 22px;
+        font-weight: 700;
+        padding: 8px 12px;
+        border-radius: 6px;
+        outline: none;
+        box-sizing: border-box;
+      }
+      .tv-quick-tf-hint {
+        font-size: 11px;
+        color: #787b86;
+        margin-top: 8px;
+      }
+
+      /* ---- Watchlist Drag-and-Drop & Resizer ---- */
+      .vw-dock-body {
+        position: relative !important;
+      }
+      .vw-resizer {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -3px;
+        width: 8px;
+        cursor: col-resize;
+        z-index: 100;
+        touch-action: none;
+        background: transparent;
+      }
+      .vw-resizer::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 3px;
+        width: 2px;
+        background: transparent;
+        transition: background 0.15s ease;
+      }
+      .vw-resizer:hover::after,
+      .vw-resizer.dragging::after {
+        background: var(--vela-accent, #2962ff) !important;
+      }
+      .vw-drag-handle {
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: grab;
+        cursor: -webkit-grab;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        letter-spacing: -1px;
+        font-weight: bold;
+        transition: opacity 0.15s ease;
+      }
+      .vw-drag-handle:active {
+        cursor: grabbing;
+        cursor: -webkit-grabbing;
+      }
+      .vw-drag-handle:hover {
+        opacity: 1 !important;
+        color: var(--vela-fg-bright, #f8fafc) !important;
+      }
+      .vw-row.dragging,
+      .vw-section-divider.dragging {
+        opacity: 0.35 !important;
+        background: rgba(41, 98, 255, 0.12) !important;
+      }
+      .vw-row.drag-over-top,
+      .vw-section-divider.drag-over-top {
+        border-top: 2px solid var(--vela-accent, #2962ff) !important;
+      }
+      .vw-row.drag-over-bottom,
+      .vw-section-divider.drag-over-bottom {
+        border-bottom: 2px solid var(--vela-accent, #2962ff) !important;
+      }
+
       /* ---- Mobile & Responsive Phone Optimizations (< 768px) ---- */
       @media (max-width: 768px) {
         body {

@@ -121,6 +121,7 @@ export class CtProvider implements DataProvider {
 
   private live = new Map<string, LiveSubscription>();
   private spotRefs = new Map<number, number>();
+  private latestBars = new Map<string, OHLCV>();
   private offEvent: (() => void) | null = null;
 
   constructor(
@@ -194,9 +195,12 @@ export class CtProvider implements DataProvider {
     }
 
     const baseBars = normalize(chunks);
-    if (resolved.factor === 1) return baseBars;
-    if (resolved.factor < 1) return subdivide(baseBars, resolved.targetMinutes * 60_000);
-    return aggregate(baseBars, resolved.targetMinutes * 60_000);
+    const finalBars = resolved.factor === 1 ? baseBars : (resolved.factor < 1 ? subdivide(baseBars, resolved.targetMinutes * 60_000) : aggregate(baseBars, resolved.targetMinutes * 60_000));
+    const lastBar = finalBars[finalBars.length - 1];
+    if (lastBar) {
+      this.latestBars.set(`${symbol.symbolId}:${resolved.targetMinutes * 60_000}`, { ...lastBar });
+    }
+    return finalBars;
   }
 
   async listSymbols(): Promise<SymbolDescriptor[]> {
@@ -245,17 +249,19 @@ export class CtProvider implements DataProvider {
       if (cancelled) return;
 
       const resolved = resolveTimeframe(timeframe);
+      const targetMs = resolved.targetMinutes * 60_000;
       const key = `${symbol.symbolId}:${resolved.base.period}:${resolved.targetMinutes}`;
       let sub = this.live.get(key);
 
+      const cachedLast = this.latestBars.get(`${symbol.symbolId}:${targetMs}`);
       if (!sub) {
         sub = {
           symbolId: symbol.symbolId,
           basePeriod: resolved.base.period,
-          targetMs: resolved.targetMinutes * 60_000,
+          targetMs,
           callbacks: new Set(),
-          current: null,
-          lastBucket: null,
+          current: cachedLast ? { ...cachedLast } : null,
+          lastBucket: cachedLast ? cachedLast.time : null,
           spotsHeld: false,
         };
         this.live.set(key, sub);
@@ -424,83 +430,99 @@ export class CtProvider implements DataProvider {
     const symName = this.symbolsById.get(symbolId)?.symbolName;
     const bid = Number(payload.bid) / PRICE_SCALE;
     const ask = Number(payload.ask) / PRICE_SCALE;
-    const tickPrice = bid > 0 && ask > 0 ? (bid + ask) / 2 : bid > 0 ? bid : ask;
+    // Standard broker charting displays BID price (consistent with cTrader trendbars)
+    const price = bid > 0 ? bid : ask > 0 ? ask : 0;
+    if (price <= 0) return;
 
+    const now = Number(payload.timestamp ?? Date.now());
     const trendbars = (payload.trendbar as CtTrendbar[] | undefined) ?? [];
 
-    if (trendbars.length > 0) {
-      for (const trendbar of trendbars) {
-        // cTrader omits `period` when it is M1 (the proto default).
-        const period = Number(trendbar.period ?? 1);
-        for (const sub of this.live.values()) {
-          if (sub.symbolId !== symbolId || sub.basePeriod !== period) continue;
+    const tbMap = new Map<number, OHLCV>();
+    for (const tb of trendbars) {
+      const period = Number(tb.period ?? 1);
+      tbMap.set(period, trendbarToOHLCV(tb));
+    }
 
-          const bar = trendbarToOHLCV(trendbar);
-          if (!bar.time) {
-            const stamp = Number(payload.timestamp ?? Date.now());
-            bar.time = Math.floor(stamp / sub.targetMs) * sub.targetMs;
-          }
-          const bucket = Math.floor(bar.time / sub.targetMs) * sub.targetMs;
+    // Update forming candle for ALL active subscriptions of this symbol
+    for (const sub of this.live.values()) {
+      if (sub.symbolId !== symbolId) continue;
 
-          if (sub.lastBucket !== bucket || !sub.current) {
-            sub.current = { ...bar, time: bucket };
-            sub.lastBucket = bucket;
-          } else {
-            sub.current = {
-              time: bucket,
-              open: sub.current.open,
-              high: Math.max(sub.current.high, bar.high),
-              low: Math.min(sub.current.low, bar.low),
-              close: bar.close,
-              volume: (sub.current.volume ?? 0) + (bar.volume ?? 0),
-            };
-          }
+      const bucket = Math.floor(now / sub.targetMs) * sub.targetMs;
+      const matchingTb = tbMap.get(sub.basePeriod);
 
-          for (const callback of sub.callbacks) callback(sub.current);
-        }
-      }
-    } else if (tickPrice > 0) {
-      // Spot tick without trendbar: update forming candle for each matching active subscription
-      const now = Number(payload.timestamp ?? Date.now());
-      for (const sub of this.live.values()) {
-        if (sub.symbolId !== symbolId) continue;
-        const bucket = Math.floor(now / sub.targetMs) * sub.targetMs;
-
-        if (sub.lastBucket !== bucket || !sub.current) {
+      if (sub.lastBucket !== bucket || !sub.current) {
+        // A new candle has begun, or initializing forming bar
+        if (matchingTb && Math.floor(matchingTb.time / sub.targetMs) * sub.targetMs === bucket) {
           sub.current = {
             time: bucket,
-            open: tickPrice,
-            high: tickPrice,
-            low: tickPrice,
-            close: tickPrice,
-            volume: 1,
+            open: matchingTb.open,
+            high: Math.max(matchingTb.high, price),
+            low: Math.min(matchingTb.low, price),
+            close: price,
+            volume: matchingTb.volume || 1,
           };
-          sub.lastBucket = bucket;
         } else {
           sub.current = {
             time: bucket,
-            open: sub.current.open,
-            high: Math.max(sub.current.high, tickPrice),
-            low: Math.min(sub.current.low, tickPrice),
-            close: tickPrice,
-            volume: (sub.current.volume ?? 0) + 1,
+            open: price,
+            high: price,
+            low: price,
+            close: price,
+            volume: 1,
           };
         }
+        sub.lastBucket = bucket;
+      } else {
+        // Intra-candle tick update
+        let high = Math.max(sub.current.high, price);
+        let low = Math.min(sub.current.low, price);
+        let vol = (sub.current.volume ?? 0) + 1;
 
-        for (const callback of sub.callbacks) callback(sub.current);
+        if (matchingTb) {
+          high = Math.max(high, matchingTb.high);
+          low = Math.min(low, matchingTb.low);
+          if (matchingTb.volume) vol = matchingTb.volume;
+        }
+
+        sub.current = {
+          time: bucket,
+          open: sub.current.open,
+          high,
+          low,
+          close: price,
+          volume: vol,
+        };
+      }
+
+      this.latestBars.set(`${sub.symbolId}:${sub.targetMs}`, { ...sub.current });
+
+      for (const callback of sub.callbacks) {
+        callback(sub.current);
       }
     }
 
-    if (typeof window !== 'undefined' && tickPrice > 0) {
+    if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('vela:price-tick', {
           detail: {
             symbolId,
             symbol: symName,
-            price: tickPrice,
-            bid: bid > 0 ? bid : tickPrice,
-            ask: ask > 0 ? ask : tickPrice,
-            time: Number(payload.timestamp ?? Date.now()),
+            price,
+            bid: bid > 0 ? bid : price,
+            ask: ask > 0 ? ask : price,
+            time: now,
+          },
+        }),
+      );
+      window.dispatchEvent(
+        new CustomEvent('omni:price-tick', {
+          detail: {
+            symbolId,
+            symbol: symName,
+            price,
+            bid: bid > 0 ? bid : price,
+            ask: ask > 0 ? ask : price,
+            time: now,
           },
         }),
       );

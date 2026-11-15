@@ -843,13 +843,16 @@ for (const file of files) {
     modified = true;
   }
 
-  // 15. Auto-Save All Indicators (preserving Pine Script sources across restarts)
-  const targetInstanceEntries = `        instanceEntries: this.instances.filter((it) => !it.external).map((it) => {\n          const d = it.handle ? instanceDeltas(it.handle) : it.values;\n          const hidden = it.handle ? !it.handle.visible : false;\n          return d || hidden ? { name: it.entry.name, ...d ?? {}, ...hidden ? { hidden: true } : {} } : it.entry.name;\n        }),`;
+  // 15. Auto-Save All Indicators (preserving Pine Script sources across restarts & deduplicating)
   const replInstanceEntries = `        instanceEntries: (() => {
           const entries = [];
-          const seen = new Set();
+          const seenNames = new Set();
+          const seenIds = new Set();
           for (const it of this.instances) {
-            if (it.handle) seen.add(it.handle.id);
+            const name = it.entry?.name;
+            if (name && seenNames.has(name)) continue;
+            if (name) seenNames.add(name);
+            if (it.handle) seenIds.add(it.handle.id);
             const d = it.handle ? instanceDeltas(it.handle) : it.values;
             const hidden = it.handle ? !it.handle.visible : false;
             entries.push({
@@ -862,12 +865,14 @@ for (const file of files) {
           }
           if (this.inner) {
             for (const h of this.inner.indicators()) {
-              if (!seen.has(h.id) && h.nativeType === void 0) {
-                seen.add(h.id);
+              const name = h.title || "Custom Indicator";
+              if (!seenIds.has(h.id) && !seenNames.has(name) && h.nativeType === void 0) {
+                seenIds.add(h.id);
+                seenNames.add(name);
                 const d = instanceDeltas(h);
                 const hidden = !h.visible;
                 entries.push({
-                  name: h.title || "Custom Indicator",
+                  name,
                   script: h.source,
                   language: h.language || "pine",
                   ...d ?? {},
@@ -878,22 +883,24 @@ for (const file of files) {
           }
           return entries;
         })(),`;
-  if (content.includes(targetInstanceEntries) && !content.includes('script: it.entry.script')) {
-    content = content.replace(targetInstanceEntries, replInstanceEntries);
+  const targetInstanceEntriesRegex = /instanceEntries:\s*(?:this\.instances\.filter\([\s\S]*?\n\s*\),|\(\(\)\s*=>\s*\{[\s\S]*?return entries;\s*\}\)\(\),)/;
+  if (content.match(targetInstanceEntriesRegex) && !content.includes('seenNames = new Set()')) {
+    content = content.replace(targetInstanceEntriesRegex, replInstanceEntries.trim());
     modified = true;
   }
 
-  const targetApplyLedger = `      if (this.manifest.length > 0) {\n        for (const item of led.manifest) {\n          const entry = this.manifest.find((e) => e.name === ledgerEntryName(item));\n          if (entry)\n            this.addManifestInstance(entry, {\n              record: false,\n              ...typeof item === "object" ? { inputs: item.inputs, props: item.props, hidden: item.hidden } : {}\n            });\n        }\n        this.pendingManifestNames = null;\n      }`;
   const replApplyLedger = `      if (this.manifest.length > 0 || led.manifest?.length > 0) {
         for (const item of (led.manifest || [])) {
-          const entry = this.manifest.find((e) => e.name === ledgerEntryName(item));
+          const name = ledgerEntryName(item);
+          if (this.instances.some((it) => it.entry.name === name)) continue;
+          const entry = this.manifest.find((e) => e.name === name);
           if (entry) {
             this.addManifestInstance(entry, {
               record: false,
               ...typeof item === "object" ? { inputs: item.inputs, props: item.props, hidden: item.hidden } : {}
             });
           } else if (item && typeof item === "object" && item.script) {
-            this.addManifestInstance({ name: ledgerEntryName(item), script: item.script, language: item.language || "pine" }, {
+            this.addManifestInstance({ name, script: item.script, language: item.language || "pine" }, {
               record: false,
               inputs: item.inputs,
               props: item.props,
@@ -903,26 +910,38 @@ for (const file of files) {
         }
         this.pendingManifestNames = null;
       }`;
-  if (content.includes(targetApplyLedger) && !content.includes('script: item.script')) {
-    content = content.replace(targetApplyLedger, replApplyLedger);
+  const targetApplyLedgerRegex = /if\s*\(this\.manifest\.length\s*>\s*0(?:\s*\|\|\s*led\.manifest\?\.length\s*>\s*0)?\)\s*\{[\s\S]*?this\.pendingManifestNames\s*=\s*null;\s*\}/;
+  if (content.match(targetApplyLedgerRegex) && !content.includes('this.instances.some((it) => it.entry.name === name)')) {
+    content = content.replace(targetApplyLedgerRegex, replApplyLedger.trim());
     modified = true;
   }
 
-  const targetSetManifest = `    if (this.pendingManifestNames) {\n      if (list.length === 0) return;\n      for (const led of this.pendingManifestNames) {\n        const entry = list.find((e) => e.name === ledgerEntryName(led));\n        if (entry) this.addManifestInstance(entry, { record: false, ...typeof led === "object" ? { inputs: led.inputs, props: led.props, hidden: led.hidden } : {} });\n      }\n      this.pendingManifestNames = null;\n      return;\n    }`;
   const replSetManifest = `    if (this.pendingManifestNames) {
+      if (list.length === 0) return;
       for (const led of this.pendingManifestNames) {
-        const entry = list.find((e) => e.name === ledgerEntryName(led));
+        const name = ledgerEntryName(led);
+        if (this.instances.some((it) => it.entry.name === name)) continue;
+        const entry = list.find((e) => e.name === name);
         if (entry) {
           this.addManifestInstance(entry, { record: false, ...typeof led === "object" ? { inputs: led.inputs, props: led.props, hidden: led.hidden } : {} });
         } else if (led && typeof led === "object" && led.script) {
-          this.addManifestInstance({ name: ledgerEntryName(led), script: led.script, language: led.language || "pine" }, { record: false, inputs: led.inputs, props: led.props, hidden: led.hidden });
+          this.addManifestInstance({ name, script: led.script, language: led.language || "pine" }, { record: false, inputs: led.inputs, props: led.props, hidden: led.hidden });
         }
       }
       this.pendingManifestNames = null;
       return;
-    }`;
-  if (content.includes(targetSetManifest) && !content.includes('script: led.script')) {
-    content = content.replace(targetSetManifest, replSetManifest);
+    }
+    if (seedEnabled) {
+      for (const entry of list) {
+        if (entry.enabled && !this.instances.some((it) => it.entry.name === entry.name)) {
+          this.addManifestInstance(entry, { record: false });
+        }
+      }
+    }
+  }`;
+  const targetSetManifestRegex = /if\s*\(this\.pendingManifestNames\)\s*\{[\s\S]*?this\.pendingManifestNames\s*=\s*null;\s*return;\s*\}\s*if\s*\(seedEnabled\)\s*\{[\s\S]*?\n\s*\}\n\s*\}/;
+  if (content.match(targetSetManifestRegex) && !content.includes('entry.enabled && !this.instances.some')) {
+    content = content.replace(targetSetManifestRegex, replSetManifest);
     modified = true;
   }
 
@@ -1439,4 +1458,75 @@ for (const file of files) {
     fs.writeFileSync(p, content, 'utf8');
   }
 }
-console.log('[patch-vela] All Vela patches (wicks, drag inversion, right offset preservation, dblclick symbol, drawing star button, standard settings footer, shift magnet toggle, drawing text color) applied.');
+
+// 21. Patch @zag-js/menu to prevent topbar dropdown dismissal when hovering or moving mouse away
+const zagMenuDir = path.join(__dirname, '..', 'node_modules', '@zag-js', 'menu', 'dist');
+if (fs.existsSync(zagMenuDir)) {
+  const zagFiles = ['menu.machine.js', 'menu.machine.mjs'];
+  for (const zf of zagFiles) {
+    const zp = path.join(zagMenuDir, zf);
+    if (!fs.existsSync(zp)) continue;
+    let zContent = fs.readFileSync(zp, 'utf8');
+    let zMod = false;
+
+    // Patch onFocusOutside to ignore topbar and menu layer
+    const zagFocusRegex = /onFocusOutside\(event\)\s*\{\s*prop\("onFocusOutside"\)\?\.[\s\S]*?const target = [^;]+;/;
+    if (zContent.match(zagFocusRegex) && !zContent.includes('.vela-widget-topbar')) {
+      zContent = zContent.replace(
+        zagFocusRegex,
+        `onFocusOutside(event) {
+            prop("onFocusOutside")?.(event);
+            const target = (typeof import_dom_query !== "undefined" && import_dom_query.getEventTarget ? import_dom_query.getEventTarget(event.detail.originalEvent) : (typeof getEventTarget === "function" ? getEventTarget(event.detail.originalEvent) : event.detail.originalEvent?.target)) || event.detail?.target;
+            if (target?.closest?.('.vela-widget-topbar, [data-part="trigger"], .vela-menu, .vela-ui-layer, .vela-lp, .vela-lp-layer')) {
+              event.preventDefault();
+              return;
+            }`
+      );
+      zMod = true;
+    }
+
+    // Patch onPointerDownOutside to ignore topbar and menu layer
+    const zagPointerRegex = /onPointerDownOutside\(event\)\s*\{\s*prop\("onPointerDownOutside"\)\?\.[\s\S]*?const target = [^;]+;/;
+    if (zContent.match(zagPointerRegex) && !zContent.includes('target?.closest?.(\'.vela-widget-topbar, [data-part="trigger"]')) {
+      zContent = zContent.replace(
+        zagPointerRegex,
+        `onPointerDownOutside(event) {
+            prop("onPointerDownOutside")?.(event);
+            const target = (typeof import_dom_query !== "undefined" && import_dom_query.getEventTarget ? import_dom_query.getEventTarget(event.detail.originalEvent) : (typeof getEventTarget === "function" ? getEventTarget(event.detail.originalEvent) : event.detail.originalEvent?.target)) || event.detail?.target;
+            if (target?.closest?.('.vela-widget-topbar, [data-part="trigger"], .vela-menu, .vela-ui-layer, .vela-lp, .vela-lp-layer')) {
+              event.preventDefault();
+              return;
+            }`
+      );
+      zMod = true;
+    }
+
+    if (zMod) {
+      fs.writeFileSync(zp, zContent, 'utf8');
+    }
+  }
+}
+
+// 22. Patch @luxalgo/vela-ui dropdown-menu controller to retain open state
+const velaUiDir = path.join(__dirname, '..', 'node_modules', '@luxalgo', 'vela-ui', 'dist');
+if (fs.existsSync(velaUiDir)) {
+  const uiFiles = fs.readdirSync(velaUiDir).filter((f) => f.endsWith('.js'));
+  for (const uf of uiFiles) {
+    const up = path.join(velaUiDir, uf);
+    let uContent = fs.readFileSync(up, 'utf8');
+    let uMod = false;
+
+    const targetDropdownCtrl = `function dropdownMenuController(opts) {\n  return {\n    machine: zagMenu.machine,\n    props: {\n      id: opts.id ?? nextUid("vela-menu"),\n      ids: opts.triggerId ? { trigger: opts.triggerId } : void 0,\n      positioning: {\n        ...zagPositioning(opts, opts.placement ? splitPlacement(opts.placement) : { side: "bottom", align: "start" }),\n        ...opts.getAnchorRect ? { getAnchorRect: () => opts.getAnchorRect() } : {}\n      },\n      onSelect: (d) => opts.onSelect?.(d.value),\n      onOpenChange: (d) => opts.onOpenChange?.(d.open)\n    },`;
+    const replDropdownCtrl = `function dropdownMenuController(opts) {\n  return {\n    machine: zagMenu.machine,\n    props: {\n      id: opts.id ?? nextUid("vela-menu"),\n      ids: opts.triggerId ? { trigger: opts.triggerId } : void 0,\n      positioning: {\n        ...zagPositioning(opts, opts.placement ? splitPlacement(opts.placement) : { side: "bottom", align: "start" }),\n        ...opts.getAnchorRect ? { getAnchorRect: () => opts.getAnchorRect() } : {}\n      },\n      onFocusOutside: (event) => {\n        const orig = event.detail?.originalEvent;\n        const target = (orig?.composedPath?.() ? orig.composedPath()[0] : orig?.target) || event.detail?.target;\n        if (target?.closest?.('.vela-widget-topbar, [data-part=\"trigger\"], .vela-menu, .vela-ui-layer, .vela-lp, .vela-lp-layer')) {\n          event.preventDefault();\n        }\n      },\n      onPointerDownOutside: (event) => {\n        const orig = event.detail?.originalEvent;\n        const target = (orig?.composedPath?.() ? orig.composedPath()[0] : orig?.target) || event.detail?.target;\n        if (target?.closest?.('.vela-widget-topbar, [data-part=\"trigger\"], .vela-menu, .vela-ui-layer, .vela-lp, .vela-lp-layer')) {\n          event.preventDefault();\n        }\n      },\n      onInteractOutside: (event) => {\n        const orig = event.detail?.originalEvent;\n        const target = (orig?.composedPath?.() ? orig.composedPath()[0] : orig?.target) || event.detail?.target;\n        if (target?.closest?.('.vela-widget-topbar, [data-part=\"trigger\"], .vela-menu, .vela-ui-layer, .vela-lp, .vela-lp-layer')) {\n          event.preventDefault();\n        }\n      },\n      onSelect: (d) => opts.onSelect?.(d.value),\n      onOpenChange: (d) => opts.onOpenChange?.(d.open)\n    },`;
+    if (uContent.includes(targetDropdownCtrl)) {
+      uContent = uContent.replace(targetDropdownCtrl, replDropdownCtrl);
+      uMod = true;
+    }
+
+    if (uMod) {
+      fs.writeFileSync(up, uContent, 'utf8');
+    }
+  }
+}
+
+console.log('[patch-vela] All Vela patches (wicks, drag inversion, right offset preservation, dblclick symbol, drawing star button, standard settings footer, shift magnet toggle, drawing text color, topbar menu stability) applied.');

@@ -183,17 +183,14 @@ export function getAlertsSettings(): AlertsSettings {
 }
 
 /**
- * Synthesize alert sounds directly using Web Audio API.
- * 100% in-code audio synthesis with zero external MP3 dependencies.
+ * Synthesize fallback alert chime directly using Web Audio API.
  */
-export function playOmniAlertSound(_soundName?: string, volume?: number): void {
+function playSynthesizedAlertChime(effVol: number = 0.8): void {
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
 
-    const alSettings = getAlertsSettings();
-    const effVol = typeof volume === 'number' ? volume : (alSettings.alertVolume ?? 80) / 100;
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.35 * Math.max(0, Math.min(1, effVol)), ctx.currentTime);
     masterGain.connect(ctx.destination);
@@ -227,26 +224,67 @@ export function playOmniAlertSound(_soundName?: string, volume?: number): void {
 }
 
 /**
- * Play order execution sounds synthesized via Web Audio API.
+ * Play alert sounds (MP3 audio library with Web Audio synthesis fallback).
+ */
+export function playOmniAlertSound(soundName: string = '3_notes_reverb', volume?: number): void {
+  const alSettings = getAlertsSettings();
+  const effVol = typeof volume === 'number' ? volume : (alSettings.alertVolume ?? 80) / 100;
+
+  try {
+    const audio = new Audio(`/sounds/alert/${soundName}.mp3`);
+    audio.volume = Math.max(0, Math.min(1, effVol));
+    const p = audio.play();
+    if (p !== undefined) {
+      p.catch(() => {
+        playSynthesizedAlertChime(effVol);
+      });
+      return;
+    }
+  } catch {
+    playSynthesizedAlertChime(effVol);
+  }
+}
+
+/**
+ * Play order execution sounds (MP3 library with Web Audio synthesis fallback).
  * Options: 'default', 'chime', 'pop', 'bell', 'subtle'.
  */
 export function playExecutionSound(soundType: string = 'default', volume?: number): void {
+  let effVol = typeof volume === 'number' ? volume : 0.7;
+  try {
+    const trSettings = JSON.parse(localStorage.getItem('omni-trading-settings') || localStorage.getItem('vela-trading-settings') || '{}');
+    if (typeof volume !== 'number' && typeof trSettings.executionSoundVolume === 'number') {
+      effVol = trSettings.executionSoundVolume / 100;
+    }
+  } catch {}
+
+  let file = '3_notes_reverb';
+  const s = String(soundType || 'default').toLowerCase();
+  if (s.includes('chime')) file = 'chirpy';
+  else if (s.includes('pop')) file = 'soft/droplet';
+  else if (s.includes('bell')) file = 'hand_bell';
+  else if (s.includes('subtle')) file = 'soft/flickering';
+
+  try {
+    const audio = new Audio(`/sounds/alert/${file}.mp3`);
+    audio.volume = Math.max(0, Math.min(1, effVol));
+    const p = audio.play();
+    if (p !== undefined) {
+      p.catch(() => {
+        playSynthesizedExecutionSound(soundType, effVol);
+      });
+      return;
+    }
+  } catch {
+    playSynthesizedExecutionSound(soundType, effVol);
+  }
+}
+
+function playSynthesizedExecutionSound(soundType: string = 'default', effVol: number = 0.7): void {
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-
-    let effVol = typeof volume === 'number' ? volume : 0.7;
-    try {
-      const trSettings = JSON.parse(localStorage.getItem('vela-trading-settings') || '{}');
-      if (typeof volume !== 'number' && typeof trSettings.executionSoundVolume === 'number') {
-        effVol = trSettings.executionSoundVolume / 100;
-      }
-    } catch {}
-
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.3 * Math.max(0, Math.min(1, effVol)), ctx.currentTime);
-    masterGain.connect(ctx.destination);
 
     const s = String(soundType || 'default').toLowerCase();
     const now = ctx.currentTime;

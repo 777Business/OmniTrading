@@ -1258,6 +1258,61 @@ function formatTfDisplay(tf: string): string {
   return `${n}m`;
 }
 
+function showQuickTimeframeSwitcher(initialChar: string): void {
+  const existing = document.getElementById('tv-quick-tf-modal');
+  existing?.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'tv-quick-tf-modal';
+  modal.className = 'tv-quick-tf-modal';
+  modal.innerHTML = `
+    <div class="tv-quick-tf-title">Change Interval</div>
+    <input type="text" class="tv-quick-tf-input" value="${initialChar}" maxlength="6" autofocus />
+    <div class="tv-quick-tf-hint">Press Enter to change interval (1, 5, 15, 60, 240, D, W, M)</div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const input = modal.querySelector('.tv-quick-tf-input') as HTMLInputElement;
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+
+  const close = () => modal.remove();
+
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      close();
+    } else if (e.key === 'Enter') {
+      const val = input.value.trim().toUpperCase();
+      if (!val) {
+        close();
+        return;
+      }
+      const tf = normalizeTf(val);
+      if (workspace && workspace.active) {
+        try {
+          workspace.active.setTimeframe(tf);
+          showToast(`Interval changed to ${formatTfDisplay(tf)}`);
+        } catch (err) {
+          console.error('[omni] Failed to set interval', err);
+        }
+      }
+      close();
+    }
+  });
+
+  const onDocClick = (e: MouseEvent) => {
+    if (!modal.contains(e.target as Node)) {
+      close();
+      document.removeEventListener('pointerdown', onDocClick);
+    }
+  };
+  setTimeout(() => {
+    document.addEventListener('pointerdown', onDocClick);
+  }, 50);
+}
+
 document.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement | null;
   const isInput =
@@ -1323,7 +1378,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
     // If a menu, popover, or modal is open in the DOM, let native/Zag keyboard navigation work without interference
     const isMenuOrModalOpen = !!document.querySelector(
-      '[role="menu"], [data-scope="menu"], [data-part="content"], [data-part="positioner"], .vela-dropdown-menu, .vela-widget-tf-menu, .vela-popover, .omni-modal, .ct-modal, dialog[open]'
+      '[role="menu"], [data-scope="menu"], [data-part="content"], [data-part="positioner"], .vela-dropdown-menu, .vela-widget-tf-menu, .vela-popover, .omni-modal, .ct-modal, dialog[open], #tv-quick-tf-modal'
     );
     if (isMenuOrModalOpen) {
       return;
@@ -1351,6 +1406,23 @@ document.addEventListener('keydown', (event) => {
       }
     }
     return;
+  }
+
+  // Direct numeric / letter timeframe switcher (TradingView style)
+  if (!event.ctrlKey && !event.altKey && !event.metaKey) {
+    const isMenuOrModalOpen = !!document.querySelector(
+      '[role="menu"], [data-scope="menu"], [data-part="content"], [data-part="positioner"], .vela-dropdown-menu, .vela-widget-tf-menu, .vela-popover, .omni-modal, .ct-modal, dialog[open], #tv-quick-tf-modal'
+    );
+    if (!isMenuOrModalOpen) {
+      if (
+        (event.key >= '0' && event.key <= '9') ||
+        ['d', 'w', 'm'].includes(event.key.toLowerCase())
+      ) {
+        event.preventDefault();
+        showQuickTimeframeSwitcher(event.key);
+        return;
+      }
+    }
   }
 });
 
