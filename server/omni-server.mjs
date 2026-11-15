@@ -1273,6 +1273,9 @@ const server = http.createServer(async (req, res) => {
           'content-type': MIME[ext] || 'application/octet-stream',
           'content-length': stat.size,
           'x-content-type-options': 'nosniff',
+          'cache-control': 'no-cache, no-store, must-revalidate',
+          'pragma': 'no-cache',
+          'expires': '0',
         });
         createReadStream(resolved).pipe(res);
         return;

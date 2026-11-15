@@ -205,7 +205,7 @@ describe('New Fixes Verification Suite', () => {
     const code = fs.readFileSync(overlayPath, 'utf8');
 
     assert.ok(code.includes('height: 20px;'), 'Position badge must be compact 20px discreet pill');
-    assert.ok(code.includes('left: 20px;'), 'Position badge must be cleanly offset from edge');
+    assert.ok(code.includes('right: 70px;'), 'Position badge must be cleanly placed on the right side away from candles');
     assert.ok(code.includes('btn-close-pos'), 'Must provide sleek close button');
     assert.ok(!code.includes('@ ${pos.entryPrice'), 'Redundant entry price text must be omitted from badge for discreet focus');
   });
@@ -265,5 +265,31 @@ describe('New Fixes Verification Suite', () => {
     assert.ok(code.includes('origAnimTick.apply'), 'Must wrap animTick for inertia/easing animation tracking');
     assert.ok(code.includes('syncCoordinates'), 'Must provide ultra-fast coordinate synchronization without DOM rebuild');
     assert.ok(code.includes('startActiveTracking'), 'Must maintain active RAF tracking while dragging pointer/price axis');
+  });
+
+  test('18. TP/SL Tag Position Alignment Options (Left default, Middle, Right) with Menu Integration', () => {
+    const overlayPath = path.resolve('src/ui/chartPositionsOverlay.ts');
+    const code = fs.readFileSync(overlayPath, 'utf8');
+
+    // Type definition and storage
+    assert.ok(code.includes("export type TagAlignment = 'left' | 'middle' | 'right';"), 'TagAlignment type must be exported');
+    assert.ok(code.includes("return 'left'; // Default: all the way to the left"), 'Default alignment must be left');
+    assert.ok(code.includes('export function getSavedTagAlignment'), 'Must export getSavedTagAlignment');
+    assert.ok(code.includes('export function saveTagAlignment'), 'Must export saveTagAlignment');
+    assert.ok(code.includes('export function openTagAlignmentModal'), 'Must export openTagAlignmentModal');
+
+    // Badge styling and position methods
+    assert.ok(code.includes('getBadgePositionStyle'), 'Must implement getBadgePositionStyle');
+    assert.ok(code.includes('applyBadgeAlignment'), 'Must implement applyBadgeAlignment');
+    assert.ok(code.includes('left: 20px;'), 'Must support left alignment style (left: 20px)');
+    assert.ok(code.includes('left: 50%;'), 'Must support middle alignment style (left: 50%)');
+    assert.ok(code.includes('right: 70px;'), 'Must support right alignment style (right: 70px)');
+
+    // Menu and context menu actions
+    const mainPath = path.resolve('src/main.ts');
+    const mainCode = fs.readFileSync(mainPath, 'utf8');
+    assert.ok(mainCode.includes('tpsl-tag-position'), 'SideMenuBar must include TP/SL tags position action');
+    assert.ok(mainCode.includes('omni.tpsl-tag-align-context'), 'Context menu must include TP/SL tags position action');
+    assert.ok(mainCode.includes('openTagAlignmentModal'), 'Must invoke openTagAlignmentModal from menus');
   });
 });

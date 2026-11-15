@@ -15,9 +15,58 @@ export interface ChartThemePreset {
 }
 
 export const BUILTIN_THEMES: ChartThemePreset[] = [
+  // 1. Light Theme 1: Slate Light (Slate Blue / Dark Charcoal on Light Gray) - Chart 0 (Top-Left)
+  {
+    id: 'slate-light',
+    name: 'Slate Light',
+    background: '#ddddde',
+    textColor: '#1e293b',
+    gridColor: 'rgba(203, 213, 225, 0.55)',
+    borderColor: '#cbd5e1',
+    upColor: '#7a8798',   // Elegant slate gray-blue bull candles
+    downColor: '#4c4c4d', // Refined dark charcoal bear candles
+    fontFamily: 'Inter, system-ui, sans-serif',
+  },
+  // 2. Light Theme 2: Purple Light (Vivid Violet / Dark Gray on Light Gray) - Chart 1 (Top-Right)
+  {
+    id: 'purple-light',
+    name: 'Purple Light',
+    background: '#dededf',
+    textColor: '#1e293b',
+    gridColor: 'rgba(203, 213, 225, 0.55)',
+    borderColor: '#cbd5e1',
+    upColor: '#8f68b7',   // Vibrant purple bull candles
+    downColor: '#424242', // Crisp dark graphite bear candles
+    fontFamily: 'Inter, system-ui, sans-serif',
+  },
+  // 3. Dark Theme 1: Crimson Dark (Crimson / Deep Wine on Obsidian Black) - Chart 2 (Bottom-Left)
+  {
+    id: 'crimson-dark',
+    name: 'Crimson Dark',
+    background: '#0c0f13',
+    textColor: '#94a3b8',
+    gridColor: 'rgba(30, 41, 59, 0.4)',
+    borderColor: '#1e293b',
+    upColor: '#cf382f',   // Vibrant crimson bull candles
+    downColor: '#9b2925', // Deep red bear candles
+    fontFamily: 'Inter, system-ui, sans-serif',
+  },
+  // 4. Dark Theme 2: Amber Dark (Warm Amber / Bronze on Obsidian Black) - Chart 3 (Bottom-Right)
+  {
+    id: 'amber-dark',
+    name: 'Amber Dark',
+    background: '#0c0f13',
+    textColor: '#94a3b8',
+    gridColor: 'rgba(30, 41, 59, 0.4)',
+    borderColor: '#1e293b',
+    upColor: '#cb782f',   // Radiant amber orange bull candles
+    downColor: '#51351e', // Rich deep bronze bear candles
+    fontFamily: 'Inter, system-ui, sans-serif',
+  },
+  // Classic themes
   {
     id: 'obsidian',
-    name: 'Obsidian Black',
+    name: 'Obsidian Emerald',
     background: '#0b0e11',
     textColor: '#94a3b8',
     gridColor: 'rgba(30, 41, 59, 0.4)',
@@ -82,6 +131,20 @@ export function deleteCustomTheme(themeId: string): void {
   localStorage.setItem(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(custom));
 }
 
+export function isThemeLight(theme: ChartThemePreset): boolean {
+  try {
+    const hex = theme.background.replace('#', '');
+    if (hex.length >= 6) {
+      const r = parseInt(hex.substring(0, 2), 16);
+      const g = parseInt(hex.substring(2, 4), 16);
+      const b = parseInt(hex.substring(4, 6), 16);
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      return lum > 128;
+    }
+  } catch {}
+  return theme.background.toLowerCase() === '#ffffff' || theme.background.toLowerCase() === '#f8fafc';
+}
+
 export function getAllThemes(): ChartThemePreset[] {
   return [...BUILTIN_THEMES, ...getCustomThemes()];
 }
@@ -138,7 +201,7 @@ export function applyTheme(workspace: VelaWorkspace, themeId: string): void {
     document.documentElement.style.setProperty('--ct-border', preset.borderColor);
 
     // If light theme, adjust light/dark class
-    const isLight = preset.background.toLowerCase() === '#ffffff' || preset.background.toLowerCase() === '#f8fafc';
+    const isLight = isThemeLight(preset);
     if (isLight) {
       document.documentElement.setAttribute('data-theme', 'light');
     } else {

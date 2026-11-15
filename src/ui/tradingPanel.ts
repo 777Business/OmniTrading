@@ -340,6 +340,10 @@ export class TradingPanel {
       }
     }
 
+    const prevBody = this.contentEl.querySelector('.omni-panel-body') as HTMLElement | null;
+    const prevScrollTop = prevBody ? prevBody.scrollTop : 0;
+    const prevScrollLeft = prevBody ? prevBody.scrollLeft : 0;
+
     this.contentEl.innerHTML = `
       <!-- Docked Header Bar -->
       <div class="omni-panel-docked-header" style="height: 36px; min-height: 36px; padding: 0 16px; background: var(--vela-surface, #12161c); border-bottom: ${this.isExpanded ? '1px solid var(--vela-border, #263039)' : 'none'}; display: flex; align-items: center; justify-content: space-between; cursor: ${this.isExpanded ? 'default' : 'pointer'};">
@@ -389,7 +393,7 @@ export class TradingPanel {
         <div style="display: flex; align-items: center; gap: 12px;">
           <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;">
             <span style="color: var(--vela-fg-muted, #8b98a5);">Unrealized PnL:</span>
-            <strong class="omni-panel-unrealized-pnl" style="color: ${pnlColor}; font-family: monospace; font-size: 13px;">${pnlFormatted}</strong>
+            <strong class="omni-panel-unrealized-pnl" style="color: ${pnlColor}; font-family: monospace; font-variant-numeric: tabular-nums; font-size: 13px; min-width: 65px; display: inline-block; text-align: right;">${pnlFormatted}</strong>
           </div>
 
           ${
@@ -456,6 +460,14 @@ export class TradingPanel {
     });
 
     this.wireTableActions();
+
+    if (this.isExpanded) {
+      const newBody = this.contentEl.querySelector('.omni-panel-body') as HTMLElement | null;
+      if (newBody) {
+        if (prevScrollTop > 0) newBody.scrollTop = prevScrollTop;
+        if (prevScrollLeft > 0) newBody.scrollLeft = prevScrollLeft;
+      }
+    }
   }
 
   private renderActiveTabContent(): string {
@@ -480,18 +492,18 @@ export class TradingPanel {
     }
 
     return `
-      <table style="width: 100%; border-collapse: collapse; font-size: 11.5px; text-align: left;">
+      <table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11.5px; text-align: left;">
         <thead>
           <tr style="color: #64748b; border-bottom: 1px solid #1e293b; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">
-            <th style="padding: 6px 10px;">Symbol</th>
-            <th style="padding: 6px 10px;">Side</th>
-            <th style="padding: 6px 10px;">Volume</th>
-            <th style="padding: 6px 10px;">Entry Price</th>
-            <th style="padding: 6px 10px;">Current Price</th>
-            <th style="padding: 6px 10px;">Stop Loss</th>
-            <th style="padding: 6px 10px;">Take Profit</th>
-            <th style="padding: 6px 10px;">PnL ($)</th>
-            <th style="padding: 6px 10px; text-align: right;">Manage Position</th>
+            <th style="width: 12%; padding: 6px 10px;">Symbol</th>
+            <th style="width: 8%; padding: 6px 10px;">Side</th>
+            <th style="width: 8%; padding: 6px 10px;">Volume</th>
+            <th style="width: 12%; padding: 6px 10px;">Entry Price</th>
+            <th style="width: 12%; padding: 6px 10px;">Current Price</th>
+            <th style="width: 10%; padding: 6px 10px;">Stop Loss</th>
+            <th style="width: 10%; padding: 6px 10px;">Take Profit</th>
+            <th style="width: 12%; padding: 6px 10px;">PnL ($)</th>
+            <th style="width: 16%; padding: 6px 10px; text-align: right;">Manage Position</th>
           </tr>
         </thead>
         <tbody>
@@ -505,25 +517,25 @@ export class TradingPanel {
 
               return `
                 <tr style="border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.15s ease;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
-                  <td style="padding: 8px 10px; font-weight: 700; color: #f8fafc;">${escapeHtml(pos.symbol)}</td>
-                  <td style="padding: 8px 10px;">
+                  <td style="padding: 8px 10px; font-weight: 700; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(pos.symbol)}</td>
+                  <td style="padding: 8px 10px; overflow: hidden; white-space: nowrap;">
                     <span style="background: ${isBuy ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'}; color: ${sideColor}; font-weight: 800; padding: 2px 6px; border-radius: 4px; font-size: 10px;">
                       ${isBuy ? 'BUY' : 'SELL'}
                     </span>
                   </td>
-                  <td style="padding: 8px 10px; color: #cbd5e1; font-family: monospace;">${pos.volume.toFixed(2)}</td>
-                  <td style="padding: 8px 10px; color: #cbd5e1; font-family: monospace;">${pos.entryPrice}</td>
-                  <td style="padding: 8px 10px; color: var(--vela-accent, #22d3a5); font-family: monospace;">${pos.currentPrice}</td>
-                  <td style="padding: 8px 10px; color: ${pos.stopLoss ? '#f87171' : 'var(--vela-fg-muted, #8b98a5)'}; font-family: monospace;">
+                  <td style="padding: 8px 10px; color: #cbd5e1; font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">${pos.volume.toFixed(2)}</td>
+                  <td style="padding: 8px 10px; color: #cbd5e1; font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">${pos.entryPrice}</td>
+                  <td style="padding: 8px 10px; color: var(--vela-accent, #22d3a5); font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">${pos.currentPrice}</td>
+                  <td style="padding: 8px 10px; color: ${pos.stopLoss ? '#f87171' : 'var(--vela-fg-muted, #8b98a5)'}; font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">
                     ${pos.stopLoss || 'None'}
                   </td>
-                  <td style="padding: 8px 10px; color: ${pos.takeProfit ? '#4ade80' : 'var(--vela-fg-muted, #8b98a5)'}; font-family: monospace;">
+                  <td style="padding: 8px 10px; color: ${pos.takeProfit ? '#4ade80' : 'var(--vela-fg-muted, #8b98a5)'}; font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">
                     ${pos.takeProfit || 'None'}
                   </td>
-                  <td style="padding: 8px 10px; font-weight: 700; color: ${pnlColor}; font-family: monospace; font-size: 12px;">
+                  <td style="padding: 8px 10px; font-weight: 700; color: ${pnlColor}; font-family: monospace; font-variant-numeric: tabular-nums; font-size: 12px; overflow: hidden; white-space: nowrap;">
                     ${pnlFormatted}
                   </td>
-                  <td style="padding: 8px 10px; text-align: right;">
+                  <td style="padding: 8px 10px; text-align: right; overflow: hidden; white-space: nowrap;">
                     <div style="display: inline-flex; align-items: center; gap: 6px;">
                       <!-- Break Even Button -->
                       <button type="button" class="btn-be" data-id="${pos.id}" data-entry="${pos.entryPrice}" title="Set Stop Loss to Entry Price (Break-Even)" style="background: rgba(34, 211, 165, 0.12); border: 1px solid var(--vela-accent, #22d3a5); color: var(--vela-accent, #22d3a5); font-size: 10px; font-weight: 700; padding: 3px 6px; border-radius: 4px; cursor: pointer;">
@@ -564,18 +576,18 @@ export class TradingPanel {
     }
 
     return `
-      <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+      <table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px; text-align: left;">
         <thead>
           <tr style="color: #64748b; border-bottom: 1px solid #1e293b; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">
-            <th style="padding: 6px 10px;">Time</th>
-            <th style="padding: 6px 10px;">Order ID</th>
-            <th style="padding: 6px 10px;">Symbol</th>
-            <th style="padding: 6px 10px;">Side</th>
-            <th style="padding: 6px 10px;">Action</th>
-            <th style="padding: 6px 10px;">Volume</th>
-            <th style="padding: 6px 10px;">Exec Price</th>
-            <th style="padding: 6px 10px;">Status</th>
-            <th style="padding: 6px 10px; text-align: right;">Realized PnL</th>
+            <th style="width: 11%; padding: 6px 10px;">Time</th>
+            <th style="width: 12%; padding: 6px 10px;">Order ID</th>
+            <th style="width: 12%; padding: 6px 10px;">Symbol</th>
+            <th style="width: 8%; padding: 6px 10px;">Side</th>
+            <th style="width: 10%; padding: 6px 10px;">Action</th>
+            <th style="width: 10%; padding: 6px 10px;">Volume</th>
+            <th style="width: 12%; padding: 6px 10px;">Exec Price</th>
+            <th style="width: 11%; padding: 6px 10px;">Status</th>
+            <th style="width: 14%; padding: 6px 10px; text-align: right;">Realized PnL</th>
           </tr>
         </thead>
         <tbody>
@@ -594,21 +606,21 @@ export class TradingPanel {
 
               return `
                 <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
-                  <td style="padding: 6px 10px; color: #94a3b8; font-family: monospace;">${timeStr}</td>
-                  <td style="padding: 6px 10px; color: #64748b; font-family: monospace;">${escapeHtml(orderIdStr.slice(-10))}</td>
-                  <td style="padding: 6px 10px; font-weight: 700; color: #f8fafc;">${escapeHtml(h.symbol)}</td>
-                  <td style="padding: 6px 10px;">
+                  <td style="padding: 6px 10px; color: #94a3b8; font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">${timeStr}</td>
+                  <td style="padding: 6px 10px; color: #64748b; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(orderIdStr.slice(-10))}</td>
+                  <td style="padding: 6px 10px; font-weight: 700; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(h.symbol)}</td>
+                  <td style="padding: 6px 10px; overflow: hidden; white-space: nowrap;">
                     <span style="color: ${isBuy ? '#22c55e' : '#ef4444'}; font-weight: 700;">${isBuy ? 'BUY' : 'SELL'}</span>
                   </td>
-                  <td style="padding: 6px 10px; color: #94a3b8;">${h.action || 'TRADE'}</td>
-                  <td style="padding: 6px 10px; color: #cbd5e1; font-family: monospace;">${Number(h.volume).toFixed(2)}</td>
-                  <td style="padding: 6px 10px; color: var(--vela-accent, #22d3a5); font-family: monospace;">${execPrice}</td>
-                  <td style="padding: 6px 10px;">
+                  <td style="padding: 6px 10px; color: #94a3b8; overflow: hidden; white-space: nowrap;">${h.action || 'TRADE'}</td>
+                  <td style="padding: 6px 10px; color: #cbd5e1; font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">${Number(h.volume).toFixed(2)}</td>
+                  <td style="padding: 6px 10px; color: var(--vela-accent, #22d3a5); font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">${execPrice}</td>
+                  <td style="padding: 6px 10px; overflow: hidden; white-space: nowrap;">
                     <span style="background: rgba(34,211,165,0.15); color:var(--vela-accent, #22d3a5); font-size:9.5px; padding:1px 5px; border-radius:3px; font-weight:700;">
                       ${h.status || 'FILLED'}
                     </span>
                   </td>
-                  <td style="padding: 6px 10px; text-align: right; font-weight: 700; color: ${pnlColor}; font-family: monospace;">
+                  <td style="padding: 6px 10px; text-align: right; font-weight: 700; color: ${pnlColor}; font-family: monospace; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap;">
                     ${pnlText}
                   </td>
                 </tr>

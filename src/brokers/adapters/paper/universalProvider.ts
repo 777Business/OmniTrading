@@ -69,6 +69,12 @@ export const CATALOG_SYMBOLS: MarketSymbolSpec[] = [
   { ticker: 'QQQ', name: 'Invesco QQQ Trust', type: 'stock', digits: 2, pipPosition: 2, lotSize: 1, minVolume: 1, stepVolume: 1, maxVolume: 10000 },
 ];
 
+export function cleanMarketTicker(ticker: string): string {
+  let s = String(ticker || '').toUpperCase().trim();
+  if (s.includes(':')) s = s.split(':').pop() || s;
+  return s.replace(/[^A-Z0-9]/g, '');
+}
+
 export class UniversalMarketDataProvider implements DataProvider {
   private lastBars = new Map<string, OHLCV>();
   private activeSubscriptions = new Map<string, { timer: any; callbacks: Set<(b: OHLCV) => void> }>();
@@ -77,6 +83,12 @@ export class UniversalMarketDataProvider implements DataProvider {
   public onLiveQuote(cb: (quote: { symbol: string; bid: number; ask: number; time: number }) => void): () => void {
     this.quoteCallbacks.add(cb);
     return () => this.quoteCallbacks.delete(cb);
+  }
+
+  public getLastPrice(ticker: string): number | null {
+    const clean = cleanMarketTicker(ticker);
+    const bar = this.lastBars.get(clean);
+    return bar?.close ?? null;
   }
 
   public async listSymbols(): Promise<SymbolDescriptor[]> {
@@ -88,7 +100,7 @@ export class UniversalMarketDataProvider implements DataProvider {
   }
 
   public async getSymbolInfo(ticker: string): Promise<SymbolInfo | undefined> {
-    const clean = ticker.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const clean = cleanMarketTicker(ticker);
     const found = CATALOG_SYMBOLS.find((s) => s.ticker === clean);
     if (found) {
       return {
@@ -123,7 +135,7 @@ export class UniversalMarketDataProvider implements DataProvider {
   }
 
   public async getBars(ticker: string, timeframe: string, _range: BarRange): Promise<OHLCV[]> {
-    const clean = ticker.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const clean = cleanMarketTicker(ticker);
     try {
       const res = await fetch(`/api/market/bars?symbol=${encodeURIComponent(clean)}&timeframe=${encodeURIComponent(timeframe)}`);
       if (res.ok) {
@@ -179,7 +191,7 @@ export class UniversalMarketDataProvider implements DataProvider {
     onBar: (bar: OHLCV) => void,
     _opts?: { session?: string },
   ): Unsubscribe {
-    const clean = ticker.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const clean = cleanMarketTicker(ticker);
     const key = `${clean}:${timeframe}`;
 
     let sub = this.activeSubscriptions.get(key);

@@ -36,6 +36,7 @@ import {
   applyCleanView,
   toggleGridlines,
   applyOrderFlowQuadLayout,
+  applyQuadThemePaletteLayout,
 } from './layoutManager';
 
 import {
@@ -57,6 +58,7 @@ import * as colorLink from './colorLink';
   saveLayout,
   loadLayout,
   applyOrderFlowQuadLayout,
+  applyQuadThemePaletteLayout,
 };
 
 import { WatchlistManager } from './watchlist';
@@ -87,7 +89,7 @@ import { SideMenuBar } from './ui/sideMenuBar';
 import { registerFootprintStyle, openFootprintSettingsModal } from './footprint';
 import { registerLiquidityHeatmap, toggleLiquidityHeatmap } from './heatmap';
 import { TickAggregator } from './tickChart';
-import { ChartPositionsOverlay } from './ui/chartPositionsOverlay';
+import { ChartPositionsOverlay, openTagAlignmentModal } from './ui/chartPositionsOverlay';
 import { TradingPanel } from './ui/tradingPanel';
 
 import { BrokerRegistry } from './brokers/registry';
@@ -219,6 +221,14 @@ function initSideMenuBar(): void {
         },
       },
       {
+        id: 'quad-theme-palette',
+        title: 'Quad Palette Layout (4 Multi-Color Themes)',
+        iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><line x1="8" y1="2.5" x2="8" y2="13.5"/><line x1="2.5" y1="8" x2="13.5" y2="8"/><circle cx="5.2" cy="5.2" r="1.2" fill="#7a8798"/><circle cx="10.8" cy="5.2" r="1.2" fill="#8f68b7"/><circle cx="5.2" cy="10.8" r="1.2" fill="#cf382f"/><circle cx="10.8" cy="10.8" r="1.2" fill="#cb782f"/></svg>',
+        run: () => {
+          if (workspace) applyQuadThemePaletteLayout(workspace, showToast);
+        },
+      },
+      {
         id: 'liquidity-heatmap',
         title: 'Toggle Liquidity Heatmap',
         iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="2" stroke="#eab308"/><line x1="2" y1="5" x2="14" y2="5" stroke="#ef4444" stroke-width="1.5"/><line x1="2" y1="8" x2="14" y2="8" stroke="#22d3a5" stroke-width="0.8" stroke-dasharray="1 1"/><line x1="2" y1="11" x2="14" y2="11" stroke="#38bdf8" stroke-width="1.8"/></svg>',
@@ -245,6 +255,30 @@ function initSideMenuBar(): void {
         isActive: () => quickTrade.isVisible(),
       },
       {
+        id: 'quick-trade-mode',
+        title: 'Quick Trade Mode (All Charts / Active)',
+        iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>',
+        run: () => {
+          quickTrade.toggleDisplayMode();
+        },
+      },
+      {
+        id: 'toggle-maximize-chart',
+        title: 'Full Screen / Maximize Chart (ESC)',
+        iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>',
+        run: () => {
+          if (!workspace) return;
+          const isMax = (workspace as any).maximizedId != null;
+          if (isMax) {
+            (workspace as any).maximizeCell(null);
+            showToast('Restored multi-chart layout');
+          } else if (workspace.active) {
+            (workspace as any).maximizeCell(workspace.active.id);
+            showToast('Maximized chart (Press ESC to exit full screen)');
+          }
+        },
+      },
+      {
         id: 'trade-manager',
         title: 'Trade Manager (Positions & Orders)',
         iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M6 3.5V2.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1"/><line x1="2.5" y1="7" x2="13.5" y2="7"/></svg>',
@@ -252,6 +286,17 @@ function initSideMenuBar(): void {
           tradingPanel.toggle();
         },
         isActive: () => tradingPanel.isOpen(),
+      },
+      {
+        id: 'tpsl-tag-position',
+        title: 'TP/SL Tags Position (Left / Middle / Right)',
+        iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5L8.5 2.5H13.5V7.5L7.5 13.5L2.5 8.5Z"/><circle cx="10.5" cy="5.5" r="1" fill="currentColor"/></svg>',
+        run: () => {
+          openTagAlignmentModal((align) => {
+            chartPositionsOverlay.setTagAlignment(align);
+            showToast(`TP/SL tags position: ${align.toUpperCase()}`);
+          });
+        },
       },
       {
         id: 'watchlist',
@@ -535,6 +580,18 @@ try {
   });
 
   registerWidgetAction({
+    id: 'omni.quad-theme-palette-context',
+    target: 'context:body',
+    label: '🎨 4-Chart Multi-Theme Quad Layout...',
+    order: -28,
+    run: () => {
+      if (workspace) {
+        applyQuadThemePaletteLayout(workspace, showToast);
+      }
+    },
+  });
+
+  registerWidgetAction({
     id: 'omni.orderflow-quad-context',
     target: 'context:body',
     label: '📊 Load Order Flow Quad Layout (4-in-1)...',
@@ -543,6 +600,19 @@ try {
       if (workspace) {
         applyOrderFlowQuadLayout(workspace, showToast);
       }
+    },
+  });
+
+  registerWidgetAction({
+    id: 'omni.tpsl-tag-align-context',
+    target: 'context:body',
+    label: '🏷️ TP/SL Tags Position (Left / Middle / Right)...',
+    order: -26,
+    run: () => {
+      openTagAlignmentModal((align) => {
+        chartPositionsOverlay.setTagAlignment(align);
+        showToast(`TP/SL tags position: ${align.toUpperCase()}`);
+      });
     },
   });
 
@@ -644,7 +714,7 @@ function attachCellControls(ws: VelaWorkspace): void {
       addBtn.type = 'button';
       addBtn.className = 'vela-corner-btn add-btn';
       addBtn.title = 'Duplicate Chart (All Settings)';
-      addBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg>';
+      addBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg>';
       addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const targetId = bar?.dataset.cellId || cell.id;
@@ -652,12 +722,35 @@ function attachCellControls(ws: VelaWorkspace): void {
       });
       bar.appendChild(addBtn);
 
+      // Maximize / Fullscreen chart button (TradingView style, ESC to exit)
+      const maxBtn = document.createElement('button');
+      maxBtn.type = 'button';
+      maxBtn.className = 'vela-corner-btn max-btn';
+      const isMax = (ws as any).maximizedId === cell.id;
+      maxBtn.title = isMax ? 'Restore Grid (ESC)' : 'Maximize Chart (ESC)';
+      maxBtn.innerHTML = isMax
+        ? '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2M10 2v4h4M14 10h-4v4M2 10h4v4"/></svg>'
+        : '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>';
+      maxBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetId = bar?.dataset.cellId || cell.id;
+        const currentlyMax = (ws as any).maximizedId === targetId;
+        if (currentlyMax) {
+          (ws as any).maximizeCell(null);
+          showToast('Restored multi-chart layout');
+        } else {
+          (ws as any).maximizeCell(targetId);
+          showToast('Maximized chart (Press ESC to exit full screen)');
+        }
+      });
+      bar.appendChild(maxBtn);
+
       // Close chart '✕' button
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'vela-corner-btn close-btn';
       closeBtn.title = `Close ${cell.symbol || 'chart'}`;
-      closeBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg>';
+      closeBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg>';
       closeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const targetId = bar?.dataset.cellId || cell.id;
@@ -671,11 +764,24 @@ function attachCellControls(ws: VelaWorkspace): void {
       bar.dataset.cellId = cell.id;
       const cornerBadge = bar.querySelector('.omni-link-badge-corner') as HTMLElement | null;
       if (cornerBadge) cornerBadge.dataset.cellId = cell.id;
+      const maxBtn = bar.querySelector('.max-btn') as HTMLElement | null;
+      if (maxBtn) {
+        const isMax = (ws as any).maximizedId === cell.id;
+        maxBtn.classList.toggle('active', isMax);
+        maxBtn.title = isMax ? 'Restore Grid (ESC)' : 'Maximize Chart (ESC)';
+        maxBtn.innerHTML = isMax
+          ? '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2M10 2v4h4M14 10h-4v4M2 10h4v4"/></svg>'
+          : '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>';
+      }
       const closeBtn = bar.querySelector('.close-btn') as HTMLElement | null;
       if (closeBtn) closeBtn.title = `Close ${cell.symbol || 'chart'}`;
     }
 
-    // Toggle close button visibility based on cell count
+    // Toggle max button & close button visibility based on cell count
+    const maxBtn = bar.querySelector('.max-btn') as HTMLElement | null;
+    if (maxBtn) {
+      maxBtn.style.display = (cells.length > 1 || (ws as any).maximizedId != null) ? 'inline-flex' : 'none';
+    }
     const closeBtn = bar.querySelector('.close-btn') as HTMLElement | null;
     if (closeBtn) {
       closeBtn.style.display = cells.length > 1 ? 'inline-flex' : 'none';
@@ -818,9 +924,12 @@ async function mountApp(initialSymbol?: string, initialTf?: string): Promise<voi
 
   const dataProvider = activeAcc ? adapter.createDataProvider(activeAcc) : adapter.createDataProvider(null as any);
 
+  // Check if this is a first-time user (no saved workspace state in localStorage)
+  const isFirstRun = !localStorage.getItem(PERSIST_KEY);
+
   // Initialize Vela Workspace with MANDATORY attribution and Pine engine enabled
   workspace = new VelaWorkspace('#chart', {
-    layout: '1',
+    layout: isFirstRun ? '4' : '1',
     symbol: sym,
     timeframe: tf,
     bars: DEFAULT_BARS,
@@ -880,6 +989,12 @@ async function mountApp(initialSymbol?: string, initialTf?: string): Promise<voi
 
   initSideMenuBar();
   initWorkspaceFeatures(workspace);
+
+  // If new user (first visit), configure default 4-chart layout with the 4 distinct themes
+  if (isFirstRun) {
+    applyQuadThemePaletteLayout(workspace);
+  }
+
   mountTopbarControls();
   checkRiskDisclaimer();
   initUpdateChecker(showToast);
@@ -920,7 +1035,11 @@ function initWorkspaceFeatures(ws: VelaWorkspace): void {
     // Auto-save listeners on chart changes (debounced to eliminate frame drops & drag lag)
     try {
       cell.chart?.renderer?.onConfigChanged?.(() => debouncedAutoSaveWorkspace(ws));
-      cell.chart?.on?.('market:changed', () => debouncedAutoSaveWorkspace(ws));
+      cell.chart?.on?.('market:changed', () => {
+        quickTrade.syncWithWorkspace(ws);
+        chartPositionsOverlay.syncWithWorkspace(ws);
+        debouncedAutoSaveWorkspace(ws);
+      });
       cell.chart?.on?.('priceStyle:change', () => debouncedAutoSaveWorkspace(ws));
       cell.chart?.on?.('drawing:created', () => debouncedAutoSaveWorkspace(ws));
       cell.chart?.on?.('drawing:edited', () => debouncedAutoSaveWorkspace(ws));
@@ -932,28 +1051,34 @@ function initWorkspaceFeatures(ws: VelaWorkspace): void {
     } catch {}
 
     wireCellAlerts(cell, (msg) => showToast(msg), ws);
+    quickTrade.syncWithWorkspace(ws);
+    chartPositionsOverlay.syncWithWorkspace(ws);
     if (ws.active?.id === cell.id || ws.cells().length === 1) {
-      quickTrade.attachToCell(cell);
       spreadVisualizer.attachToCell(cell);
       chartPositionsOverlay.attachToCell(cell);
     }
   };
 
   ws.cells().forEach(configureCell);
+  quickTrade.syncWithWorkspace(ws);
+  chartPositionsOverlay.syncWithWorkspace(ws);
 
   ws.on('cell:created', ({ id }) => {
     attachCellControls(ws);
     const cell = ws.cell(id);
     if (cell) configureCell(cell);
+    quickTrade.syncWithWorkspace(ws);
+    chartPositionsOverlay.syncWithWorkspace(ws);
     debouncedAutoSaveWorkspace(ws, 400);
   });
 
   ws.on('cell:active', ({ id }: any = {}) => {
     const cell = id ? ws.cell(id) : ws.active;
     if (cell) {
-      quickTrade.attachToCell(cell);
+      quickTrade.syncWithWorkspace(ws);
       spreadVisualizer.attachToCell(cell);
       chartPositionsOverlay.attachToCell(cell);
+      chartPositionsOverlay.syncWithWorkspace(ws);
     }
     debouncedAutoSaveWorkspace(ws, 600);
   });
@@ -962,8 +1087,9 @@ function initWorkspaceFeatures(ws: VelaWorkspace): void {
     attachCellControls(ws);
     ws.cells().forEach(configureCell);
     watchlist.render();
+    quickTrade.syncWithWorkspace(ws);
+    chartPositionsOverlay.syncWithWorkspace(ws);
     if (ws.active) {
-      quickTrade.attachToCell(ws.active);
       spreadVisualizer.attachToCell(ws.active);
       chartPositionsOverlay.attachToCell(ws.active);
     }
@@ -973,8 +1099,24 @@ function initWorkspaceFeatures(ws: VelaWorkspace): void {
 
   ws.on('cell:destroyed', () => {
     attachCellControls(ws);
+    chartPositionsOverlay.syncWithWorkspace(ws);
     updateWorkspaceColorSync(ws);
     debouncedAutoSaveWorkspace(ws, 300);
+  });
+
+  ws.on('cell:maximized', () => {
+    attachCellControls(ws);
+  });
+
+  // Global ESC key listener to exit full screen / maximized chart (TradingView ergonomics)
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      if ((ws as any).maximizedId != null) {
+        (ws as any).maximizeCell(null);
+        showToast('Restored multi-chart layout');
+        e.preventDefault();
+      }
+    }
   });
 
   ws.on('state:changed', () => debouncedAutoSaveWorkspace(ws));
@@ -996,18 +1138,50 @@ function initWorkspaceFeatures(ws: VelaWorkspace): void {
   updateTopbarAlertBadge();
   initAlertsWorkspaceWiring(ws);
 
-  // Periodic price-alert monitor fallback
+  // Continuous real-time price tick synchronization loop (alerts, positions, quickTrade, and trading panel)
   setInterval(() => {
     if (!workspace) return;
+    const adapter = BrokerRegistry.getInstance().getActiveAdapter();
     workspace.cells().forEach((cell) => {
       const sym = cell.symbol;
-      const readout = cell.chart?.dataWindowReadout?.();
-      const curPrice = readout?.ohlc?.close ?? (cell as any)._lastCrossPrice;
-      if (sym && curPrice && !isNaN(curPrice)) {
+      if (!sym) return;
+
+      const chart = cell.chart;
+      const renderer = (chart as any)?.rendererPort ?? (chart as any)?.orchestrator?.renderer ?? (chart as any)?.renderer;
+      const readout = renderer?.dataWindowReadout?.() ?? chart?.dataWindowReadout?.();
+      let curPrice = Number(readout?.ohlc?.close);
+      if (!curPrice || isNaN(curPrice) || curPrice <= 0) {
+        const bars = renderer?.bars ?? renderer?.scene?.bars ?? (chart as any)?.data?.bars;
+        if (Array.isArray(bars) && bars.length > 0) {
+          curPrice = Number(bars[bars.length - 1]?.close);
+        }
+      }
+      if (!curPrice || isNaN(curPrice) || curPrice <= 0) {
+        curPrice = Number((cell as any)._lastCrossPrice);
+      }
+
+      if (curPrice && !isNaN(curPrice) && curPrice > 0) {
+        const spread = curPrice * 0.00015;
+        const bid = curPrice - spread / 2;
+        const ask = curPrice + spread / 2;
+
+        // 1. Dispatch omni:price-tick
+        window.dispatchEvent(
+          new CustomEvent('omni:price-tick', {
+            detail: { symbol: sym, price: curPrice, bid, ask },
+          }),
+        );
+
+        // 2. Direct feed to active broker adapter
+        if (typeof (adapter as any)?.updateLivePrice === 'function') {
+          (adapter as any).updateLivePrice(sym, bid, ask);
+        }
+
+        // 3. Price alert checking
         checkPriceAlerts(sym, curPrice, (msg) => showToast(msg), workspace);
       }
     });
-  }, 1500);
+  }, 400);
 }
 
 // ---- Topbar Controls: Multi-Broker Chip, Kill Switch & Live Tick Counter ----

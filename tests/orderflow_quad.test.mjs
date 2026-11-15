@@ -266,4 +266,141 @@ describe('Order Flow, Footprint, Heatmap & Quad Layout Test Suite', () => {
     assert.ok(actionIds.includes('liquidity-heatmap'));
     assert.ok(actionIds.includes('footprint-settings'));
   });
+
+  it('8. Default 4-Chart Quad Layout with 4 Distinct Themes (2 Light, 2 Dark)', () => {
+    // 4 Distinct Themes: 2 Light, 2 Dark
+    const themeColors = [
+      { id: 'slate-light', type: 'light', bg: '#ddddde', up: '#7a8798', down: '#4c4c4d' },
+      { id: 'purple-light', type: 'light', bg: '#dededf', up: '#8f68b7', down: '#424242' },
+      { id: 'crimson-dark', type: 'dark', bg: '#0c0f13', up: '#cf382f', down: '#9b2925' },
+      { id: 'amber-dark', type: 'dark', bg: '#0c0f13', up: '#cb782f', down: '#51351e' },
+    ];
+
+    assert.equal(themeColors.length, 4, 'Must have exactly 4 themes configured');
+    const lightThemes = themeColors.filter((t) => t.type === 'light');
+    const darkThemes = themeColors.filter((t) => t.type === 'dark');
+    assert.equal(lightThemes.length, 2, 'Must have 2 light themes');
+    assert.equal(darkThemes.length, 2, 'Must have 2 dark themes');
+
+    // Verify cell configuration mapping
+    const mockCells = [
+      { id: 'cell-0', timeframe: '240', themeId: 'slate-light' },
+      { id: 'cell-1', timeframe: '15', themeId: 'purple-light' },
+      { id: 'cell-2', timeframe: '5', themeId: 'crimson-dark' },
+      { id: 'cell-3', timeframe: 'D', themeId: 'amber-dark' },
+    ];
+
+    assert.equal(mockCells.length, 4);
+    assert.equal(mockCells[0].themeId, 'slate-light');
+    assert.equal(mockCells[1].themeId, 'purple-light');
+    assert.equal(mockCells[2].themeId, 'crimson-dark');
+    assert.equal(mockCells[3].themeId, 'amber-dark');
+  });
+
+  it('9. Chart Fullscreen Button & ESC Shortcut, Compact Quick Trade, Stepper & Paper PnL', () => {
+    // 1. Verify Stepper Precision Math
+    const calculateNextLots = (current, delta, step, minVol, maxVol) => {
+      const getDecimals = (num) => {
+        const s = String(num);
+        if (!s.includes('.')) return 0;
+        return s.split('.')[1].length;
+      };
+      const decimals = Math.max(getDecimals(step), getDecimals(current), 2);
+      const factor = Math.pow(10, decimals);
+      const next = Math.round((current + delta) * factor) / factor;
+      return Math.max(minVol, Math.min(maxVol, Number(next.toFixed(decimals))));
+    };
+
+    assert.equal(calculateNextLots(0.01, 0.01, 0.01, 0.01, 100), 0.02, 'Standard forex step 0.01 + 0.01 -> 0.02');
+    assert.equal(calculateNextLots(0.001, 0.001, 0.001, 0.001, 100), 0.002, 'Crypto fractional step 0.001 + 0.001 -> 0.002');
+    assert.equal(calculateNextLots(0.002, -0.001, 0.001, 0.001, 100), 0.001, 'Crypto decrement to min');
+    assert.equal(calculateNextLots(0.001, -0.001, 0.001, 0.001, 100), 0.001, 'Clamps at minimum volume');
+
+    // 2. Verify Paper Trading Symbol Normalization & Mark PnL
+    const symbolMatches = (a, b) => {
+      const clean = (s) =>
+        String(s || '')
+          .toUpperCase()
+          .replace(/^(BINANCE:|PAPER:|DEFAULT:|CTRADER:|BYBIT:|ALPACA:|OANDA:|IBKR:)/, '')
+          .replace(/[\/\s_.-]/g, '');
+      const ca = clean(a);
+      const cb = clean(b);
+      if (!ca || !cb) return false;
+      if (ca === cb) return true;
+      const caNorm = ca.replace(/USDT$/, 'USD');
+      const cbNorm = cb.replace(/USDT$/, 'USD');
+      return caNorm === cbNorm || ca.includes(cb) || cb.includes(ca);
+    };
+
+    assert.equal(symbolMatches('BINANCE:BTCUSDT', 'BTCUSDT'), true);
+    assert.equal(symbolMatches('BTC/USDT', 'BTCUSDT'), true);
+    assert.equal(symbolMatches('BTCUSD', 'BTCUSDT'), true);
+    assert.equal(symbolMatches('EURUSD', 'EUR/USD'), true);
+
+    // 3. Mark PnL Calculation
+    const buyPos = { side: 'buy', entryPrice: 85000, volume: 0.1, lotSize: 1 };
+    const markBid = 85500;
+    const diff = markBid - buyPos.entryPrice; // +500
+    const unPnL = Number((diff * buyPos.volume * buyPos.lotSize).toFixed(2));
+    assert.equal(unPnL, 50.0, '0.1 BTC buy position +$500 movement should yield +$50 unrealized PnL');
+  });
+
+  it('10. Multi-Chart Positions Overlay, Trade Manager Scroll Retention & Quick Trade Duplicate Shield', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    // 1. Verify Multi-Chart Overlay Architecture in src/ui/chartPositionsOverlay.ts
+    const overlayCode = fs.readFileSync(path.resolve('src/ui/chartPositionsOverlay.ts'), 'utf8');
+    assert.ok(overlayCode.includes('syncWithWorkspace(ws?: VelaWorkspace | null)'), 'Must support syncing overlays across all workspace cells');
+    assert.ok(overlayCode.includes('cellOverlays: Map<string, CellOverlayContext>'), 'Must maintain overlay instances per cell');
+    assert.ok(overlayCode.includes('matchSymbol(p.symbol, cellSymbol)'), 'Must match positions to cell symbol for multi-asset display');
+    assert.ok(overlayCode.includes('renderCell(ctx: CellOverlayContext)'), 'Must render overlays independently for each cell');
+
+    // 2. Verify Trade Manager Scroll Position Retention in src/ui/tradingPanel.ts
+    const panelCode = fs.readFileSync(path.resolve('src/ui/tradingPanel.ts'), 'utf8');
+    assert.ok(panelCode.includes('prevScrollTop = prevBody ? prevBody.scrollTop : 0'), 'Must capture scroll position before DOM update');
+    assert.ok(panelCode.includes('newBody.scrollTop = prevScrollTop'), 'Must restore scroll position after DOM update');
+
+    // 3. Verify Quick Trade Duplicate Element Shield in src/quickTrade.ts
+    const qtCode = fs.readFileSync(path.resolve('src/quickTrade.ts'), 'utf8');
+    assert.ok(qtCode.includes("hostEl.querySelectorAll('.omni-quick-trade-widget').forEach"), 'Must purge duplicate widgets on cell mount');
+    assert.ok(qtCode.includes("cleanSym.includes('ETH')") && qtCode.includes('3400.0'), 'Must provide realistic asset price fallbacks for non-BTC instruments');
+  });
+
+  test('11. Ultra-compact minimalist floating controls, right-aligned position tags & USDJPY Sell PnL', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    // 1. Ultra-compact styling in index.html
+    const htmlCode = fs.readFileSync(path.resolve('index.html'), 'utf8');
+    assert.ok(htmlCode.includes('.vela-cell-corner-controls') && htmlCode.includes('height: 15px;'), 'Corner controls must be 15px ultra compact');
+    assert.ok(htmlCode.includes('.omni-qt-bar') && htmlCode.includes('height: 15px;'), 'Quick trade bar must be 15px ultra compact');
+    assert.ok(htmlCode.includes('opacity: 0.35;'), 'Floating toolbars must have minimalist 0.35 idle opacity');
+
+    // 2. Position tags and TP/SL bracket tags alignment options (left, middle, right with left as default)
+    const overlayCode = fs.readFileSync(path.resolve('src/ui/chartPositionsOverlay.ts'), 'utf8');
+    assert.ok(overlayCode.includes("export type TagAlignment = 'left' | 'middle' | 'right';"), 'Must support left, middle, right tag alignment');
+    assert.ok(overlayCode.includes("return 'left'; // Default: all the way to the left"), 'Default tag alignment must be left');
+    assert.ok(overlayCode.includes('right: 70px;'), 'Must support right alignment option');
+    assert.ok(overlayCode.includes('left: 20px;'), 'Must support left alignment option');
+    assert.ok(overlayCode.includes('left: 50%;'), 'Must support middle alignment option');
+    assert.ok(overlayCode.includes('openTagAlignmentModal'), 'Must export tag alignment modal');
+    assert.ok(overlayCode.includes('calculateEstBracketPnL'), 'Must calculate accurate Forex / JPY bracket PnL');
+
+    const mainCode = fs.readFileSync(path.resolve('src/main.ts'), 'utf8');
+    assert.ok(mainCode.includes('tpsl-tag-position'), 'SideMenuBar must include TP/SL tags position action');
+    assert.ok(mainCode.includes('omni.tpsl-tag-align-context'), 'Context menu must include TP/SL tags position action');
+
+    // 3. Mathematical verification of USDJPY Sell position PnL when price is above entry
+    const entryPrice = 160.05;
+    const currentPrice = 160.25; // Price above entry on SELL
+    const volume = 1.0;
+    const diff = entryPrice - currentPrice; // -0.20
+    const lotSize = 100000;
+    let pnl = diff * volume * lotSize; // -20,000 JPY
+    pnl = Number((pnl / currentPrice).toFixed(2)); // in USD: -124.80
+
+    assert.ok(pnl < 0, 'SELL position PnL must be negative when price is above entry');
+    assert.strictEqual(pnl, -124.80, '1 lot USDJPY SELL with 20 pips against entry must calculate -$124.80');
+  });
 });

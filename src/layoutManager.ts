@@ -669,6 +669,123 @@ export function closeCell(
 }
 
 /**
+ * Apply the 4-Chart Quad Layout with 4 distinct theme colors (2 Light, 2 Dark):
+ * Cell 0 (Top-Left): Slate Light (Slate Blue / Charcoal on Light Gray, 4h, Blue link group)
+ * Cell 1 (Top-Right): Purple Light (Vivid Violet / Dark Graphite on Light Gray, 15m, Blue link group)
+ * Cell 2 (Bottom-Left): Crimson Dark (Crimson / Deep Wine on Obsidian Black, 5m, Blue link group)
+ * Cell 3 (Bottom-Right): Amber Dark (Warm Amber / Bronze on Obsidian Black, 1D, Blue link group)
+ */
+export function applyQuadThemePaletteLayout(
+  workspace: VelaWorkspace,
+  onNotify?: (msg: string) => void,
+): boolean {
+  try {
+    const ws = workspace as any;
+    const activeSymbol = workspace.active?.symbol || 'BTCUSDT';
+
+    // 1. Set 4-grid layout
+    ws.setLayout('4');
+
+    // 2. Fetch cells
+    const cells = workspace.cells();
+
+    // The 4 distinct themes: 2 light themes and 2 dark themes
+    const themes = [
+      BUILTIN_THEMES.find((t) => t.id === 'slate-light') || BUILTIN_THEMES[0],
+      BUILTIN_THEMES.find((t) => t.id === 'purple-light') || BUILTIN_THEMES[1],
+      BUILTIN_THEMES.find((t) => t.id === 'crimson-dark') || BUILTIN_THEMES[2],
+      BUILTIN_THEMES.find((t) => t.id === 'amber-dark') || BUILTIN_THEMES[3],
+    ];
+
+    // Timeframes matching the quad chart setup (4h, 15m, 5m, D)
+    const timeframes = ['240', '15', '5', 'D'];
+
+    // Temporarily disable workspace theme cascade so each chart cell holds its distinct theme
+    ws.disableThemeCascade = true;
+
+    // Link all 4 cells to Blue group for unified symbol switching and apply individual themes & configs
+    cells.forEach((cell, idx) => {
+      setCellColorGroupDirect(cell.id, 'blue');
+      try {
+        cell.setSymbol(activeSymbol);
+      } catch {}
+
+      if (timeframes[idx]) {
+        try {
+          cell.setTimeframe(timeframes[idx]);
+        } catch {}
+      }
+
+      try {
+        cell.chart?.setPriceStyle?.('candles');
+      } catch {}
+
+      const theme = themes[idx];
+      if (theme && cell.chart?.setTheme) {
+        try {
+          cell.chart.setTheme(theme);
+        } catch {}
+
+        if (cell.chart?.renderer?.applyConfig) {
+          try {
+            cell.chart.renderer.applyConfig({
+              layout: {
+                background: theme.background,
+                textColor: theme.textColor,
+                fontFamily: theme.fontFamily,
+              },
+              candles: {
+                upColor: theme.upColor,
+                downColor: theme.downColor,
+                borderUpColor: theme.upColor,
+                borderDownColor: theme.downColor,
+                wickUpColor: theme.upColor,
+                wickDownColor: theme.downColor,
+              },
+              bars: {
+                upColor: theme.upColor,
+                downColor: theme.downColor,
+              },
+              line: {
+                color: theme.upColor,
+              },
+              grid: {
+                vertLines: { color: theme.gridColor },
+                horzLines: { color: theme.gridColor },
+              },
+              priceScale: {
+                borderColor: theme.borderColor,
+              },
+            });
+          } catch {}
+        }
+      }
+    });
+
+    updateWorkspaceColorSync(workspace);
+
+    ws.syncCellPresentation?.();
+    ws.refreshCellControls?.();
+    window.dispatchEvent(new Event('resize'));
+
+    try {
+      ws.persistNow?.();
+      if (typeof (window as any).__velaAutoSave === 'function') {
+        (window as any).__velaAutoSave();
+      }
+    } catch {}
+
+    if (onNotify) {
+      onNotify('Loaded Quad Layout (2 Light Themes, 2 Dark Themes)');
+    }
+    return true;
+  } catch (err) {
+    console.error('[omni] Failed to apply Quad Theme Palette layout', err);
+    return false;
+  }
+}
+
+/**
  * Apply the 4-Chart Order Flow Quad Layout:
  * Cell 0 (Top-Left): Normal Candlestick Chart (15m, Blue color group)
  * Cell 1 (Top-Right): Liquidity Heatmap Chart (5m, Blue color group)

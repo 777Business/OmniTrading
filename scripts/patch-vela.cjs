@@ -1529,4 +1529,39 @@ if (fs.existsSync(velaUiDir)) {
   }
 }
 
+// 23. Patch workspace setTheme to avoid overwriting cell-specific themes if per-cell theme independence is active
+const wsFiles = [
+  path.join(distDir, 'chunk-UV7POXCJ.js'),
+  path.join(distDir, 'workspace.cjs'),
+];
+for (const wp of wsFiles) {
+  if (!fs.existsSync(wp)) continue;
+  let wContent = fs.readFileSync(wp, 'utf8');
+  let wMod = false;
+
+  // If chart fires theme:changed, don't cascade to all cells if ws.disableThemeCascade is set
+  const themeEvtRegex = /chart\.on\("theme:changed",\s*\(([^)]+)\)\s*=>\s*this\.setTheme\(\1\)\);/;
+  if (wContent.match(themeEvtRegex)) {
+    wContent = wContent.replace(
+      themeEvtRegex,
+      'chart.on("theme:changed", ($1) => { if (!this.disableThemeCascade) this.setTheme($1); });'
+    );
+    wMod = true;
+  }
+
+  // In ws.setTheme, don't force-overwrite cells if ws.disableThemeCascade is set
+  const wsSetThemeLoopRegex = /for\s*\(\s*const\s+cell\s+of\s+this\.cellsById\.values\(\)\s*\)\s*cell\.chart\.setTheme\(([^)]+)\);/;
+  if (wContent.match(wsSetThemeLoopRegex)) {
+    wContent = wContent.replace(
+      wsSetThemeLoopRegex,
+      'if (!this.disableThemeCascade) { for (const cell of this.cellsById.values()) cell.chart.setTheme($1); }'
+    );
+    wMod = true;
+  }
+
+  if (wMod) {
+    fs.writeFileSync(wp, wContent, 'utf8');
+  }
+}
+
 console.log('[patch-vela] All Vela patches (wicks, drag inversion, right offset preservation, dblclick symbol, drawing star button, standard settings footer, shift magnet toggle, drawing text color, topbar menu stability) applied.');

@@ -406,7 +406,7 @@ export class SpreadVisualizer {
         font-family: monospace;
       `;
 
-      // Spread label in the middle
+      // Spread label in the middle (hidden per user preference: just the 2 lines)
       const spreadLabel = document.createElement('div');
       spreadLabel.className = 'omni-spread-mid-badge';
       spreadLabel.style.cssText = `
@@ -423,7 +423,7 @@ export class SpreadVisualizer {
         pointer-events: none;
         z-index: 6;
         box-shadow: 0 1px 4px rgba(0,0,0,0.5);
-        display: none;
+        display: none !important;
         font-family: monospace;
       `;
 
@@ -569,7 +569,8 @@ export class SpreadVisualizer {
         const midY = (yAsk + yBid) / 2;
         this.spreadLabel.textContent = `Spread ${spreadPips} pips`;
         this.spreadLabel.style.top = `${midY}px`;
-        this.spreadLabel.style.display = 'block';
+        // Keep hidden: user requested just the 2 lines, no spread text/pips badge
+        this.spreadLabel.style.display = 'none';
       }
     }
   }
