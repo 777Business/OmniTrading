@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" role="img" aria-label="OmniTrading Hero Banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090d14"/>
+      <stop offset="55%" stop-color="#0e1522"/>
+      <stop offset="100%" stop-color="#090e17"/>
+    </linearGradient>
+    <radialGradient id="g1" cx="16%" cy="28%" r="48%">
+      <stop offset="0%" stop-color="#22d3a5" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#22d3a5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="84%" cy="52%" r="46%">
+      <stop offset="0%" stop-color="#4f8bff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#4f8bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22d3a5"/>
+      <stop offset="100%" stop-color="#4f8bff"/>
+    </linearGradient>
+    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22d3a5" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#22d3a5" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="1280" height="380" rx="20"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <rect width="1280" height="380" fill="url(#bg)"/>
+    <rect width="1280" height="380" fill="url(#g1)"/>
+    <rect width="1280" height="380" fill="url(#g2)"/>
+
+    <!-- Subtle Technical Grid -->
+    <g stroke="#94a3b8" stroke-opacity="0.06" stroke-width="1">
+      <line x1="0" y1="76" x2="1280" y2="76"/>
+      <line x1="0" y1="152" x2="1280" y2="152"/>
+      <line x1="0" y1="228" x2="1280" y2="228"/>
+      <line x1="0" y1="304" x2="1280" y2="304"/>
+      <line x1="160" y1="0" x2="160" y2="380"/>
+      <line x1="320" y1="0" x2="320" y2="380"/>
+      <line x1="480" y1="0" x2="480" y2="380"/>
+      <line x1="640" y1="0" x2="640" y2="380"/>
+      <line x1="800" y1="0" x2="800" y2="380"/>
+      <line x1="960" y1="0" x2="960" y2="380"/>
+      <line x1="1120" y1="0" x2="1120" y2="380"/>
+    </g>
+
+    <!-- Right-side stylized multi-chart preview card -->
+    <g transform="translate(760, 48)">
+      <rect width="464" height="284" rx="14" fill="#0b1018" fill-opacity="0.92" stroke="#243247" stroke-width="1.5"/>
+      <!-- Mini top bar -->
+      <rect width="464" height="34" rx="14" fill="#111827"/>
+      <rect y="20" width="464" height="14" fill="#111827"/>
+      <line x1="0" y1="34" x2="464" y2="34" stroke="#1f2c3f" stroke-width="1"/>
+      <circle cx="18" cy="17" r="4" fill="#f23645" fill-opacity="0.85"/>
+      <circle cx="32" cy="17" r="4" fill="#f59e0b" fill-opacity="0.85"/>
+      <circle cx="46" cy="17" r="4" fill="#22d3a5" fill-opacity="0.9"/>
+      <text x="66" y="21" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#cbd5e1">BTCUSDT · 4H · Paper Local</text>
+      <rect x="386" y="8" width="64" height="18" rx="4" fill="#089981" fill-opacity="0.22" stroke="#22d3a5" stroke-opacity="0.45"/>
+      <text x="418" y="21" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#22d3a5">ACTIVE</text>
+
+      <!-- Stylized Candlestick Chart -->
+      <g stroke-linecap="round">
+        <!-- Area line -->
+        <path d="M24 214 L64 198 L104 206 L144 172 L184 180 L224 148 L264 156 L304 126 L344 134 L384 98 L424 88 L424 248 L24 248 Z" fill="url(#area)"/>
+        <polyline points="24,214 64,198 104,206 144,172 184,180 224,148 264,156 304,126 344,134 384,98 424,88" fill="none" stroke="url(#accent)" stroke-width="2"/>
+
+        <!-- Candles -->
+        <line x1="44" y1="196" x2="44" y2="230" stroke="#22d3a5" stroke-width="2"/><rect x="37" y="204" width="14" height="18" rx="2" fill="#22d3a5"/>
+        <line x1="84" y1="184" x2="84" y2="220" stroke="#f23645" stroke-width="2"/><rect x="77" y="194" width="14" height="16" rx="2" fill="#f23645"/>
+        <line x1="124" y1="162" x2="124" y2="212" stroke="#22d3a5" stroke-width="2"/><rect x="117" y="172" width="14" height="28" rx="2" fill="#22d3a5"/>
+        <line x1="164" y1="158" x2="164" y2="196" stroke="#f23645" stroke-width="2"/><rect x="157" y="166" width="14" height="18" rx="2" fill="#f23645"/>
+        <line x1="204" y1="138" x2="204" y2="188" stroke="#22d3a5" stroke-width="2"/><rect x="197" y="148" width="14" height="30" rx="2" fill="#22d3a5"/>
+        <line x1="244" y1="136" x2="244" y2="174" stroke="#22d3a5" stroke-width="2"/><rect x="237" y="144" width="14" height="18" rx="2" fill="#22d3a5"/>
+        <line x1="284" y1="116" x2="284" y2="162" stroke="#f23645" stroke-width="2"/><rect x="277" y="124" width="14" height="20" rx="2" fill="#f23645"/>
+        <line x1="324" y1="110" x2="324" y2="152" stroke="#22d3a5" stroke-width="2"/><rect x="317" y="120" width="14" height="22" rx="2" fill="#22d3a5"/>
+        <line x1="364" y1="88" x2="364" y2="136" stroke="#22d3a5" stroke-width="2"/><rect x="357" y="96" width="14" height="30" rx="2" fill="#22d3a5"/>
+        <line x1="404" y1="74" x2="404" y2="118" stroke="#4f8bff" stroke-width="2"/><rect x="397" y="84" width="14" height="22" rx="2" fill="#4f8bff"/>
+
+        <!-- Dashed TP/SL lines -->
+        <line x1="20" y1="78" x2="444" y2="78" stroke="#22d3a5" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+        <rect x="366" y="68" width="76" height="18" rx="3" fill="#089981"/>
+        <text x="404" y="80" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="9" font-weight="700" fill="#ffffff">TP +$480</text>
+
+        <line x1="20" y1="226" x2="444" y2="226" stroke="#f23645" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.65"/>
+        <rect x="366" y="217" width="76" height="18" rx="3" fill="#f23645"/>
+        <text x="404" y="229" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="9" font-weight="700" fill="#ffffff">SL -$190</text>
+      </g>
+
+      <!-- Floating Quick Trade Pill inside preview -->
+      <g transform="translate(18, 48)">
+        <rect width="148" height="26" rx="6" fill="#0f172a" stroke="#2c3a4f" stroke-width="1"/>
+        <rect x="3" y="3" width="44" height="20" rx="4" fill="#f23645"/>
+        <text x="25" y="16" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#fff">SELL</text>
+        <text x="74" y="16" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#e2e8f0">0.10</text>
+        <rect x="101" y="3" width="44" height="20" rx="4" fill="#089981"/>
+        <text x="123" y="16" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#fff">BUY</text>
+      </g>
+    </g>
+
+    <!-- Left Brand Content -->
+    <g transform="translate(64, 58)">
+      <!-- Embedded Logo Mark -->
+      <rect width="58" height="58" rx="14" fill="#101826" stroke="#2b3d54" stroke-width="1.5"/>
+      <line x1="21" y1="24" x2="21" y2="38" stroke="#22d3a5" stroke-width="2.5" stroke-linecap="round"/>
+      <rect x="17" y="27" width="8" height="8" rx="2" fill="#22d3a5"/>
+      <line x1="29" y1="14" x2="29" y2="35" stroke="#2dd4bf" stroke-width="2.5" stroke-linecap="round"/>
+      <rect x="25" y="19" width="8" height="12" rx="2" fill="#2dd4bf"/>
+      <line x1="37" y1="19" x2="37" y2="34" stroke="#4f8bff" stroke-width="2.5" stroke-linecap="round"/>
+      <rect x="33" y="22" width="8" height="9" rx="2" fill="#4f8bff"/>
+      <path d="M13 42 L19 42 A14 14 0 1 1 39 42 L45 42" fill="none" stroke="url(#accent)" stroke-width="3.2" stroke-linecap="round"/>
+
+      <!-- Version Pill -->
+      <g transform="translate(74, 14)">
+        <rect width="164" height="28" rx="14" fill="#22d3a5" fill-opacity="0.12" stroke="#22d3a5" stroke-opacity="0.4"/>
+        <circle cx="16" cy="14" r="4" fill="#22d3a5"/>
+        <text x="28" y="18" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#22d3a5">OPEN SOURCE · v0.1.0</text>
+      </g>
+
+      <!-- Title -->
+      <text x="0" y="128" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.5" fill="#f8fafc">Omni<tspan fill="url(#accent)">Trading</tspan></text>
+
+      <!-- Tagline -->
+      <text x="0" y="166" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="500" fill="#cbd5e1">Fast, local, 100% private trading workspace.</text>
+      <text x="0" y="194" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#8b98a5">Multi-charting, Order Flow, Paper Trading, and bring-your-own broker.</text>
+
+      <!-- Feature Chips -->
+      <g transform="translate(0, 224)">
+        <rect x="0" y="0" width="128" height="32" rx="8" fill="#131c2b" stroke="#263449"/>
+        <text x="64" y="20" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#e2e8f0">100% Local-First</text>
+
+        <rect x="138" y="0" width="136" height="32" rx="8" fill="#131c2b" stroke="#263449"/>
+        <text x="206" y="20" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#e2e8f0">Instant Paper Mode</text>
+
+        <rect x="284" y="0" width="132" height="32" rx="8" fill="#131c2b" stroke="#263449"/>
+        <text x="350" y="20" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#e2e8f0">Order Flow Suite</text>
+
+        <rect x="426" y="0" width="126" height="32" rx="8" fill="#131c2b" stroke="#263449"/>
+        <text x="489" y="20" text-anchor="middle" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#e2e8f0">MIT Licensed</text>
+      </g>
+    </g>
+
+    <!-- Outer Border -->
+    <rect x="1" y="1" width="1278" height="378" rx="19" fill="none" stroke="#243247" stroke-width="2"/>
+  </g>
+</svg>

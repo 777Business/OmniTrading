@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 116" role="img" aria-label="OmniTrading Security and Trust Strip">
+  <rect width="1280" height="116" rx="14" fill="#0b1119" stroke="#1e2d3f" stroke-width="1.5"/>
+
+  <g transform="translate(32, 26)">
+    <circle cx="24" cy="32" r="20" fill="#22d3a5" fill-opacity="0.14"/>
+    <path d="M24 20 L33 24 V31 C33 36.5 29 40 24 42.5 C19 40 15 36.5 15 31 V24 Z" fill="none" stroke="#22d3a5" stroke-width="2"/>
+    <text x="56" y="28" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Kill Switch &amp; Lot Caps</text>
+    <text x="56" y="47" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#8b98a5">Enforced on local server</text>
+  </g>
+
+  <line x1="322" y1="24" x2="322" y2="92" stroke="#1e2d3f" stroke-width="1"/>
+
+  <g transform="translate(348, 26)">
+    <circle cx="24" cy="32" r="20" fill="#4f8bff" fill-opacity="0.14"/>
+    <rect x="16" y="29" width="16" height="12" rx="3" fill="none" stroke="#60a5fa" stroke-width="2"/>
+    <path d="M19 29 V25 A5 5 0 0 1 29 25 V29" fill="none" stroke="#60a5fa" stroke-width="2"/>
+    <text x="56" y="28" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Zero Browser Secrets</text>
+    <text x="56" y="47" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#8b98a5">OS-locked 0600 auth.json</text>
+  </g>
+
+  <line x1="638" y1="24" x2="638" y2="92" stroke="#1e2d3f" stroke-width="1"/>
+
+  <g transform="translate(664, 26)">
+    <circle cx="24" cy="32" r="20" fill="#22d3a5" fill-opacity="0.14"/>
+    <path d="M15 32 H33 M24 23 A11 11 0 0 1 24 41 A11 11 0 0 1 24 23 Z" fill="none" stroke="#22d3a5" stroke-width="2"/>
+    <text x="56" y="28" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Zero Telemetry</text>
+    <text x="56" y="47" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#8b98a5">No analytics or tracking</text>
+  </g>
+
+  <line x1="954" y1="24" x2="954" y2="92" stroke="#1e2d3f" stroke-width="1"/>
+
+  <g transform="translate(980, 26)">
+    <circle cx="24" cy="32" r="20" fill="#f59e0b" fill-opacity="0.14"/>
+    <path d="M17 37 L24 23 L31 37 Z" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linejoin="round"/>
+    <line x1="24" y1="29" x2="24" y2="33" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+    <text x="56" y="28" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Live Safe-by-Default</text>
+    <text x="56" y="47" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#8b98a5">Manual risk opt-in required</text>
+  </g>
+</svg>

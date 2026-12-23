@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 460" role="img" aria-label="OmniTrading Feature Overview Grid">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090d14"/>
+      <stop offset="100%" stop-color="#0e1522"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#131b29"/>
+      <stop offset="100%" stop-color="#0d131d"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="460" rx="18" fill="url(#bg)" stroke="#233146" stroke-width="2"/>
+  <text x="44" y="50" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1.8" fill="#22d3a5">PLATFORM CAPABILITIES</text>
+  <text x="44" y="82" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="28" font-weight="800" fill="#f8fafc">Everything built into one fast, local desktop workspace</text>
+
+  <!-- Row 1 -->
+  <!-- Card 1: Multi-Chart Grids -->
+  <g transform="translate(44, 112)">
+    <rect width="380" height="150" rx="12" fill="url(#card)" stroke="#243247" stroke-width="1.5"/>
+    <rect x="20" y="20" width="40" height="40" rx="10" fill="#22d3a5" fill-opacity="0.14" stroke="#22d3a5" stroke-opacity="0.35"/>
+    <rect x="30" y="30" width="8" height="8" rx="1.5" fill="#22d3a5"/><rect x="42" y="30" width="8" height="8" rx="1.5" fill="#22d3a5" fill-opacity="0.6"/>
+    <rect x="30" y="42" width="8" height="8" rx="1.5" fill="#22d3a5" fill-opacity="0.6"/><rect x="42" y="42" width="8" height="8" rx="1.5" fill="#4f8bff"/>
+    <text x="74" y="38" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">1–8 Multi-Chart Layouts</text>
+    <text x="74" y="56" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#22d3a5">Color-linked sync &amp; fullscreen</text>
+    <text x="20" y="92" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">Step smoothly from 1 to 8 charts, launch the</text>
+    <text x="20" y="112" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">4-theme Quad Palette, sync symbols &amp; drawings</text>
+    <text x="20" y="132" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">by color group, and maximize any pane with ESC.</text>
+  </g>
+
+  <!-- Card 2: Order Flow Suite -->
+  <g transform="translate(450, 112)">
+    <rect width="380" height="150" rx="12" fill="url(#card)" stroke="#243247" stroke-width="1.5"/>
+    <rect x="20" y="20" width="40" height="40" rx="10" fill="#4f8bff" fill-opacity="0.14" stroke="#4f8bff" stroke-opacity="0.35"/>
+    <line x1="31" y1="30" x2="31" y2="50" stroke="#4f8bff" stroke-width="3" stroke-linecap="round"/>
+    <line x1="40" y1="26" x2="40" y2="52" stroke="#22d3a5" stroke-width="3" stroke-linecap="round"/>
+    <line x1="49" y1="34" x2="49" y2="48" stroke="#f23645" stroke-width="3" stroke-linecap="round"/>
+    <text x="74" y="38" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Order Flow &amp; Footprint</text>
+    <text x="74" y="56" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#4f8bff">Heatmap, Tick &amp; Range bars</text>
+    <text x="20" y="92" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">Built-in Footprint candles with bar stats and</text>
+    <text x="20" y="112" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">diagonal imbalance detection, Liquidity Heatmap,</text>
+    <text x="20" y="132" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">sub-minute, Tick (T), and Range (R) timeframes.</text>
+  </g>
+
+  <!-- Card 3: Execution & Trade Manager -->
+  <g transform="translate(856, 112)">
+    <rect width="380" height="150" rx="12" fill="url(#card)" stroke="#243247" stroke-width="1.5"/>
+    <rect x="20" y="20" width="40" height="40" rx="10" fill="#089981" fill-opacity="0.16" stroke="#22d3a5" stroke-opacity="0.35"/>
+    <path d="M30 46 L37 38 L42 42 L50 32" fill="none" stroke="#22d3a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="50" cy="32" r="2.8" fill="#22d3a5"/>
+    <text x="74" y="38" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Quick Trade &amp; Trade Manager</text>
+    <text x="74" y="56" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#22d3a5">Draggable TP/SL on chart</text>
+    <text x="20" y="92" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">1-Click floating buy/sell widget, precision lot</text>
+    <text x="20" y="112" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">stepper, live bid/ask spread overlay, break-even,</text>
+    <text x="20" y="132" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">partial close (50%), and docked PnL panel.</text>
+  </g>
+
+  <!-- Row 2 -->
+  <!-- Card 4: Private & Local Security -->
+  <g transform="translate(44, 282)">
+    <rect width="380" height="150" rx="12" fill="url(#card)" stroke="#243247" stroke-width="1.5"/>
+    <rect x="20" y="20" width="40" height="40" rx="10" fill="#22d3a5" fill-opacity="0.14" stroke="#22d3a5" stroke-opacity="0.35"/>
+    <path d="M40 28 L49 32 V40 C49 45.5 45 49.5 40 52 C35 49.5 31 45.5 31 40 V32 Z" fill="none" stroke="#22d3a5" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M36.5 40 L39 42.5 L44 37" fill="none" stroke="#22d3a5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="74" y="38" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Local-First Security</text>
+    <text x="74" y="56" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#22d3a5">Zero telemetry · Zero cloud relay</text>
+    <text x="20" y="92" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">Kill switch, server-side lot caps, strict CSRF,</text>
+    <text x="20" y="112" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">Host/Origin checks, static allowlist, and zero</text>
+    <text x="20" y="132" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">broker secrets stored in browser localStorage.</text>
+  </g>
+
+  <!-- Card 5: Pine Script & Custom Indicators -->
+  <g transform="translate(450, 282)">
+    <rect width="380" height="150" rx="12" fill="url(#card)" stroke="#243247" stroke-width="1.5"/>
+    <rect x="20" y="20" width="40" height="40" rx="10" fill="#a78bfa" fill-opacity="0.14" stroke="#a78bfa" stroke-opacity="0.35"/>
+    <path d="M35 34 L29 40 L35 46 M45 34 L51 40 L45 46 M41 32 L39 48" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="74" y="38" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Pine Editor &amp; Plugins</text>
+    <text x="74" y="56" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#a78bfa">Private gitignored strategies</text>
+    <text x="20" y="92" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">Built-in code editor for writing and saving</text>
+    <text x="20" y="112" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">.pine &amp; TypeScript indicators locally inside</text>
+    <text x="20" y="132" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">custom-indicators/ — kept 100% private.</text>
+  </g>
+
+  <!-- Card 6: Alerts, Replay & Themes -->
+  <g transform="translate(856, 282)">
+    <rect width="380" height="150" rx="12" fill="url(#card)" stroke="#243247" stroke-width="1.5"/>
+    <rect x="20" y="20" width="40" height="40" rx="10" fill="#f59e0b" fill-opacity="0.14" stroke="#f59e0b" stroke-opacity="0.35"/>
+    <path d="M40 29 C36 29 33 32 33 36 V42 L30 45 H50 L47 42 V36 C47 32 44 29 40 29 Z M37.5 47 A2.5 2.5 0 0 0 42.5 47" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="74" y="38" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Alerts, Replay &amp; Themes</text>
+    <text x="74" y="56" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#fbbf24">40 sounds · Light &amp; Dark UI</text>
+    <text x="20" y="92" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">Draggable price alert lines, 40 local alert MP3s</text>
+    <text x="20" y="112" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">with Web Audio fallback, Bar Replay stepping,</text>
+    <text x="20" y="132" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94a3b8">and a full custom theme color builder.</text>
+  </g>
+</svg>

@@ -23,6 +23,7 @@ export class SideMenuBar {
   private actions: SideMenuAction[] = [];
   private attachedContainer: HTMLElement | null = null;
   private observer: MutationObserver | null = null;
+  private checkRaf: number | null = null;
   private panelListener: () => void;
 
   constructor(
@@ -39,26 +40,38 @@ export class SideMenuBar {
     this.initObserver();
   }
 
+  private scheduleMountCheck(): void {
+    if (this.checkRaf !== null) return;
+    this.checkRaf = requestAnimationFrame(() => {
+      this.checkRaf = null;
+      const dtb = document.querySelector('.vela-dtb') as HTMLElement | null;
+      if (!dtb) return;
+      if (dtb !== this.attachedContainer || !dtb.querySelector('.omni-side-actions-group')) {
+        this.mount(dtb);
+      }
+    });
+  }
+
   private initObserver(): void {
     if (typeof window === 'undefined') return;
 
-    const findAndMount = () => {
-      const dtb = document.querySelector('.vela-dtb') as HTMLElement | null;
-      if (dtb && dtb !== this.attachedContainer) {
-        this.mount(dtb);
-        // Stop watching the whole document body once mounted
-        this.observer?.disconnect();
-        this.observer = null;
+    this.scheduleMountCheck();
+    this.observer = new MutationObserver(() => {
+      // Fast bailout if already mounted and intact
+      if (
+        this.attachedContainer &&
+        this.attachedContainer.isConnected &&
+        this.attachedContainer.querySelector('.omni-side-actions-group')
+      ) {
+        return;
       }
-    };
+      this.scheduleMountCheck();
+    });
+    this.observer.observe(document.body, { childList: true, subtree: true });
 
-    findAndMount();
-    if (!this.attachedContainer) {
-      this.observer = new MutationObserver(() => findAndMount());
-      this.observer.observe(document.body, { childList: true, subtree: true });
-      setTimeout(findAndMount, 300);
-      setTimeout(findAndMount, 1000);
-    }
+    setTimeout(() => this.scheduleMountCheck(), 300);
+    setTimeout(() => this.scheduleMountCheck(), 1200);
+    setTimeout(() => this.scheduleMountCheck(), 2500);
   }
 
   public mount(dtb: HTMLElement): void {
@@ -146,11 +159,14 @@ export class SideMenuBar {
   }
 
   public refresh(): void {
-    const dtb = document.querySelector('.vela-dtb') as HTMLElement | null;
-    if (dtb) this.mount(dtb);
+    this.scheduleMountCheck();
   }
 
   public destroy(): void {
+    if (this.checkRaf !== null) {
+      cancelAnimationFrame(this.checkRaf);
+      this.checkRaf = null;
+    }
     this.observer?.disconnect();
     this.observer = null;
     if (typeof window !== 'undefined') {

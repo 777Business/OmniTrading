@@ -1,114 +1,106 @@
-# OmniTrading
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node: >=18.0.0](https://img.shields.io/badge/node-%3E%3D18.0.0-green.svg)](https://nodejs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg)](https://www.typescriptlang.org)
-[![Local & Private](https://img.shields.io/badge/privacy-100%25%20local-22d3a5.svg)](SECURITY.md)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-
-> **Fast, local, private, fully customizable trading platform — bring your own broker.**
-
-OmniTrading is an open-source, broker-neutral trading desktop web app. It pairs high-performance charting powered by [Vela™](https://luxalgo.com/vela) ([velacharts.dev](https://velacharts.dev)) with multi-account management, instant built-in Paper Trading, an Order Flow suite, custom Pine Script tooling, and strict local-only security guardrails.
-
----
-
 <div align="center">
-  <img src="omni-icon.svg" width="88" height="88" alt="OmniTrading Logo" />
+  <img src="docs/images/omni-banner.svg" alt="OmniTrading — Fast, local, 100% private trading workspace" width="100%" />
+
   <br /><br />
-  <img src="docs/images/omni-trading-4charts.png" alt="OmniTrading 4-Chart Multi-Theme Workspace" style="max-width: 100%; border-radius: 8px;" />
-  <p><em>OmniTrading v0.1.0 — Multi-chart workspace with instant Paper Trading, Quick Trade, Trade Manager, and navigation tools</em></p>
+
+  [![License: MIT](https://img.shields.io/badge/License-MIT-22d3a5.svg?style=flat-square)](LICENSE)
+  [![Node: >=18.0.0](https://img.shields.io/badge/Node-%3E%3D18.0.0-089981.svg?style=flat-square)](https://nodejs.org)
+  [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-4f8bff.svg?style=flat-square)](https://www.typescriptlang.org)
+  [![Privacy: 100% Local](https://img.shields.io/badge/Privacy-100%25%20Local-22d3a5.svg?style=flat-square)](SECURITY.md)
+  [![Zero Telemetry](https://img.shields.io/badge/Telemetry-Zero-0f172a.svg?style=flat-square)](SECURITY.md)
+  [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-22d3a5.svg?style=flat-square)](CONTRIBUTING.md)
+
+  <p>
+    <a href="#live-workspace">Preview</a> &nbsp;·&nbsp;
+    <a href="#features">Features</a> &nbsp;·&nbsp;
+    <a href="#try-it-in-30-seconds">Quickstart</a> &nbsp;·&nbsp;
+    <a href="#supported-brokers">Brokers</a> &nbsp;·&nbsp;
+    <a href="#privacy--security">Security</a> &nbsp;·&nbsp;
+    <a href="#adding-a-broker-adapter">Build an Adapter</a>
+  </p>
 </div>
 
----
+<br />
 
-## Table of Contents
-
-- [Key Features](#key-features)
-- [Architecture & Privacy](#architecture--privacy)
-- [Supported Brokers & Platforms](#supported-brokers--platforms)
-- [Try It in 30 Seconds](#try-it-in-30-seconds-paper-trading)
-- [Quickstart & Installation](#quickstart--installation)
-- [Connecting Your Own Broker Account](#connecting-your-own-broker-account)
-- [Safety & Security Guardrails](#safety--security-guardrails)
-- [Custom Indicators & Optional Pine Script Add-on](#adding-custom-indicators)
-- [Generating Fresh Feature Screenshots](#generating-fresh-feature-screenshots)
-- [Adding a Broker Adapter](#adding-a-broker-adapter)
-- [Risk Disclaimer & Attribution](#trading-risk-disclaimer)
+<img src="docs/images/omni-security-strip.svg" alt="Kill Switch, Zero Browser Secrets, Zero Telemetry, Live Safe-by-Default" width="100%" />
 
 ---
 
-## Key Features
+## Live Workspace
 
-- **⚡ Instant Built-in Paper Trading**: Trade immediately with zero setup, zero API keys, and 4 simulated multi-asset environments (Forex, Metals, Oil, Crypto, US Stocks).
-- **🔌 100% Broker-Neutral (Bring Your Own Credentials)**: No shared keys, no vendor lock-in, no cloud relay. Every user runs OmniTrading locally on their own computer and connects only their own accounts.
-- **📊 Multi-Chart & Order Flow Suite**:
-  - Progressive **1 to 8 chart layouts**, **Order Flow Quad (4-in-1)**, and **Quad Multi-Theme Palette** (2 light, 2 dark).
-  - **Footprint chart style** with Bar Statistics & Diagonal Imbalance detection.
-  - **Liquidity Heatmap** depth visualization and **Tick / Range / Sub-minute** charts.
-  - Custom Timeframe Creator (`T`, `S`, `m`, `h`, `D`, `W`, `M`, `R`) plus TradingView-style quick keyboard switcher.
-  - Color-linked symbol & drawing sync across charts, synced crosshairs, and floating favorites toolbar.
-- **🎯 Execution & Risk Ergonomics**:
-  - Compact floating **Quick Trade** widget with 1-Click toggle, lot stepper, and live TP/SL distances.
-  - Interactive **chart position overlays** with draggable TP/SL lines and selectable tag alignment (Left / Middle / Right).
-  - Docked resizable **Trade Manager** panel (Positions, Order History, Analytics).
-  - Real-time **Bid/Ask Spread Visualizer** with mid-point pip badge.
-  - **Bar Replay** with step controls and variable speeds.
-- **🔔 Hybrid Alerts & Themes**:
-  - 40 bundled local alert sound files with automatic Web Audio synthesis fallback.
-  - Full Light & Dark theme support across charts, modals, popovers, and topbar controls, plus a Custom Theme builder.
-- **🧩 Private Custom Indicators**: Drop `.pine` or TypeScript indicators into `custom-indicators/` (gitignored so your strategies never leak to Git).
+OmniTrading combines high-performance charting powered by [Vela™](https://luxalgo.com/vela) ([velacharts.dev](https://velacharts.dev)) with instant multi-asset Paper Trading, an Order Flow suite, Quick Trade execution, draggable TP/SL overlays, a docked Trade Manager, and local-only broker connectivity.
+
+<div align="center">
+  <img src="docs/images/omni-trading-4charts.png" alt="OmniTrading 4-Chart Multi-Theme Workspace" width="100%" style="border-radius: 10px;" />
+  <p><em>OmniTrading v0.1.0 — 4-chart multi-theme workspace with instant Paper Trading, Quick Trade bar, corner controls, and Trade Manager</em></p>
+</div>
+
+> **Capture more views locally:** Run `npm start` and then `node scripts/take_screenshots.mjs` in a second terminal to generate fresh Paper-Trading-only PNG captures for the Order Flow Quad, Footprint Settings, Broker Modal, Pine Script Editor, and Alerts Manager inside `docs/images/`.
 
 ---
 
-## Architecture & Privacy
+## Features
 
-Everything runs locally on your machine (`127.0.0.1:8787`). No telemetry, no analytics, no hosted backend:
+<img src="docs/images/omni-features-grid.svg" alt="OmniTrading Platform Capabilities Grid" width="100%" />
 
-```mermaid
-flowchart LR
-  Browser["Browser UI\n(Charts, Themes, Paper Engine)"]
-  Server["Local OmniTrading Server\n127.0.0.1:8787\n(CSRF, Host/Origin, Allowlist)"]
-  Store["Local Credential File\n~/.config/omni-trading/auth.json\n(0600 permissions)"]
-  Broker["Your Broker's Official API\n(cTrader Open API, etc.)"]
+<br />
 
-  Browser <-->|"HTTP / WS + CSRF Token"| Server
-  Server <-->|"Server-side only"| Store
-  Server <-->|"Direct from your PC"| Broker
-```
-
-- API secrets, client secrets, and access tokens are **never** stored in browser `localStorage`.
-- Static file serving uses a strict allowlist — dotfiles (`.git`, `.env`), `server/`, `scripts/`, `tests/`, and `package.json` are never exposed over HTTP.
-- All state-changing endpoints require a per-session cryptographic CSRF token (`x-omni-session`) and validate `Host` / `Origin` headers strictly.
+| Category | What's Included |
+| :--- | :--- |
+| **Multi-Charting** | Progressive **1 to 8 chart layouts**, **Order Flow Quad (4-in-1)**, **Quad Multi-Theme Palette** (2 light, 2 dark), color-linked symbol & drawing sync, fullscreen maximize (`ESC` to exit), pop-out multi-monitor windows |
+| **Order Flow Suite** | **Footprint** candle style with Bar Statistics & Diagonal Imbalance detection, **Liquidity Heatmap**, sub-minute (`1S`–`45S`), **Tick** (`50T`–`1000T`), and **Range** (`5R`–`20R`) bars |
+| **Execution** | Sleek floating **Quick Trade** bar (1-Click toggle, precision lot stepper), draggable **on-chart TP/SL lines** with Left/Middle/Right tag alignment, docked resizable **Trade Manager** (Positions, History, Analytics, Break-Even, 50% Partial Close, Close All) |
+| **Market Tools** | Real-time **Bid/Ask Spread Visualizer** with mid-point pip badge, **Bar Replay**, draggable **Watchlist** with sections & resizer, quick keyboard timeframe switcher (just type `15`, `240`, `D`, `W`, `M`) |
+| **Alerts & Themes** | **40 bundled local alert sounds** with automatic Web Audio synthesis fallback, draggable price alert lines, full **Light & Dark UI** parity, built-in **Custom Theme Builder** |
+| **Extensibility** | Built-in **Pine Script Code Editor** (`Alt+P`), private gitignored `custom-indicators/` folder, pluggable `BrokerAdapter` TypeScript interface |
 
 ---
 
-## Supported Brokers & Platforms
+## Privacy & Security
 
-| Broker / Platform | Adapter ID | Status | Auth Type | Markets | Environment | Official Documentation |
+<img src="docs/images/omni-architecture.svg" alt="OmniTrading Local-First Privacy Architecture" width="100%" />
+
+- **No central server, no cloud accounts, no telemetry:** OmniTrading runs strictly on your own computer (`127.0.0.1:8787`).
+- **No broker secrets in browser storage:** API keys, client secrets, passwords, and OAuth tokens are never written to `localStorage`. They are stored only inside `~/.config/omni-trading/auth.json` with strict `0600` filesystem permissions (readable only by your OS user).
+- **Protected against malicious websites:** Strict `Host` & `Origin` validation, constant-time token comparison, per-session cryptographic CSRF tokens (`x-omni-session`) on every state-changing endpoint (including indicator saves and kill switch), and an HTTP static file allowlist blocking `.git/`, `.env`, `server/`, `scripts/`, `tests/`, and `package.json`.
+- **Docker/LAN lockdown:** Binding to `0.0.0.0` requires `OMNI_AUTH_TOKEN`, issuing opaque `HttpOnly`, `SameSite=Strict` session cookies with failed-login rate limiting.
+- **Built-in trading safeguards:** One-click topbar **Kill Switch**, server-enforced max lot limit (`20` lots default), and **Live accounts disabled by default** until you explicitly opt in.
+
+Read the full policy in [SECURITY.md](SECURITY.md).
+
+---
+
+## Supported Brokers
+
+<img src="docs/images/omni-brokers-strip.svg" alt="OmniTrading Broker-Neutral Ecosystem" width="100%" />
+
+<br />
+
+| Broker / Platform | Adapter ID | Status | Auth Type | Markets | Environment | Docs |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Paper Trading (Universal Multi-Asset)** | `paper` | **Stable (Built-in Default)** | None (Zero-config) | Forex, Gold, Oil, Crypto, Stocks | Paper | *Built into OmniTrading* |
-| **cTrader** | `ctrader` | **Beta (Open API OAuth)** | OAuth 2.0 (BYO App) | Forex & CFDs | Demo & Live | [cTrader Open API Docs](https://openapi.ctrader.com/apps) |
-| **MetaTrader 5 (MT5)** | `metatrader5` | **In Development** | Local Bridge / Token | Forex, Prop Firms | Demo & Live | [MT5 Bridge Guide](docs/MT5_GATEWAY.md) |
-| **Interactive Brokers (IBKR)** | `ibkr` | **In Development** | Client Portal / TWS | Global Multi-Asset | Paper & Live | [IBKR Web API Docs](https://www.interactivebrokers.com/campus/ibkr-api-page/web-api/) |
-| **Binance** | `binance` | **In Development** | API Key / Secret | Crypto Spot & Futures | Testnet & Live | [Binance API Docs](https://binance-docs.github.io/apidocs/spot/en/) |
-| **Alpaca Markets** | `alpaca` | **In Development** | API Key ID / Secret | US Equities, ETFs & Crypto | Paper & Live | [Alpaca Documentation](https://docs.alpaca.markets/) |
-| **OANDA** | `oanda` | **In Development** | Personal Access Token | Forex Majors & CFDs | Practice & Live | [OANDA v20 REST API](https://developer.oanda.com/rest-live-v20/introduction/) |
+| **Paper Trading (Universal Multi-Asset)** | `paper` | **Stable (Default)** | None (Zero-config) | Forex, Gold, Silver, Oil, Crypto, Stocks | Paper | *Built in* |
+| **cTrader** | `ctrader` | **Beta (Open API)** | OAuth 2.0 (BYO App) | Forex & CFDs | Demo & Live | [cTrader Open API](https://openapi.ctrader.com/apps) |
+| **MetaTrader 5 (MT5)** | `metatrader5` | **In Development** | Local Bridge / Token | Forex & Prop Firms | Demo & Live | [MT5 Bridge Guide](docs/MT5_GATEWAY.md) |
+| **Interactive Brokers (IBKR)** | `ibkr` | **In Development** | Client Portal / TWS | Stocks, FX, Futures | Paper & Live | [IBKR Web API](https://www.interactivebrokers.com/campus/ibkr-api-page/web-api/) |
+| **Binance** | `binance` | **In Development** | API Key / Secret | Crypto Spot & Futures | Testnet & Live | [Binance API](https://binance-docs.github.io/apidocs/spot/en/) |
+| **Alpaca Markets** | `alpaca` | **In Development** | API Key ID / Secret | US Equities, ETFs, Crypto | Paper & Live | [Alpaca Docs](https://docs.alpaca.markets/) |
+| **OANDA** | `oanda` | **In Development** | Personal Access Token | Forex Majors & CFDs | Practice & Live | [OANDA v20 API](https://developer.oanda.com/rest-live-v20/introduction/) |
 
-> 🛡️ **Transparency Guarantee**: Adapters marked **In Development** are interface previews that simulate execution locally with clearly labeled preview balances. **Do not enter live production keys into In-Development adapters.** Live account trading always starts disabled until explicitly enabled by you.
+> **Transparency Guarantee:** Adapters marked **In Development** are interface previews that simulate execution locally with clearly labeled preview balances. **Do not enter live production keys into In-Development adapters.**
 
-### Universal Paper Trading Profiles
+### Built-In Paper Trading Accounts
 
-Switch instantly between 4 built-in simulated accounts with zero registration:
-- **Omni Universal Multi-Asset** (`SIM-ALL-01`): $50,000 balance across Forex, Gold (`XAUUSD`), Silver (`XAGUSD`), Oil (`USOIL`, `BRENT`), Crypto, and US Stocks.
-- **Forex & Commodities Account** (`SIM-FX-10K`): $10,000 balance with standard 100k lot sizing and fractional pip math.
-- **Binance Crypto Simulation** (`SIM-BINANCE-USDT`): 100,000 USDT balance for Spot & Perpetual Futures simulation.
-- **Alpaca US Equities Simulation** (`SIM-EQUITY-100K`): $100,000 USD balance with share-based stock and ETF execution.
+Switch instantly between 4 pre-configured simulated environments:
+- **Omni Universal Multi-Asset** (`SIM-ALL-01`) — `$50,000` across Forex, Gold, Silver, Oil, Crypto, and US Equities
+- **Forex & Commodities** (`SIM-FX-10K`) — `$10,000` with standard 100k lot sizing and fractional pip calculation
+- **Binance Crypto Simulation** (`SIM-BINANCE-USDT`) — `100,000 USDT` for Spot & Perpetual Futures practice
+- **Alpaca US Equities Simulation** (`SIM-EQUITY-100K`) — `$100,000` share-based stocks & ETFs simulation
 
 ---
 
-## Try It in 30 Seconds (Paper Trading)
+## Try It in 30 Seconds
 
-No broker accounts or API credentials required:
+No broker accounts, signups, or API keys required. Requires [Node.js](https://nodejs.org) v18+ and npm v9+.
 
 ```bash
 git clone https://github.com/Vassity/OmniTrading.git
@@ -117,132 +109,68 @@ npm install
 npm start
 ```
 
-Open `http://127.0.0.1:8787` in your browser and start charting and paper trading immediately.
+Open **`http://127.0.0.1:8787`** in your browser and start trading in Paper mode immediately.
 
----
-
-## Quickstart & Installation
-
-### Prerequisites
-- [Node.js](https://nodejs.org) v18.0.0 or higher
-- npm v9.0.0 or higher
-
-### Windows, macOS & Linux
-```bash
-git clone https://github.com/Vassity/OmniTrading.git
-cd OmniTrading
-npm install
-npm start
-```
-- **Windows (npm 11+)**: If `esbuild` postinstall is blocked, run `npm rebuild esbuild` once before `npm start`, or run `npm run build`.
-- **Optional desktop helper (Linux/macOS)**: `./launch.sh`.
-
-### Docker
-```bash
-docker compose up -d
-```
-
-> [!WARNING]
-> When binding to a non-localhost address (`0.0.0.0`), OmniTrading **requires** `OMNI_AUTH_TOKEN` and refuses to start without it. Change the placeholder token in `docker-compose.yml` to a long random secret before starting. Browser logins receive an opaque `HttpOnly`, `SameSite=Strict` session cookie (raw tokens are never stored in cookies).
+### Other Launch Options
+- **Linux / macOS helper script:** `./launch.sh`
+- **Windows (npm 11+):** If `esbuild` postinstall is blocked, run `npm rebuild esbuild` once before `npm start`
+- **Docker Compose:** Set a strong random `OMNI_AUTH_TOKEN` inside `docker-compose.yml`, then run `docker compose up -d`
 
 ### Troubleshooting
 
-| Issue | Fix |
+| Issue | Solution |
 | :--- | :--- |
-| Port `8787` already in use | Start with `PORT=8788 npm start` |
-| `esbuild` binary error on Windows | Run `npm rebuild esbuild` then `npm run build` |
-| cTrader popup blocked | Click the inline **Open Authorization Page ↗** link shown in the Broker modal |
+| Port `8787` already in use | Run `PORT=8788 npm start` |
+| `esbuild` binary error on Windows | Run `npm rebuild esbuild && npm run build` |
+| cTrader OAuth popup blocked | Click the inline **Open Authorization Page ↗** link inside the Broker modal |
 | Docker refuses to start | Set a strong `OMNI_AUTH_TOKEN` environment variable |
 
 ---
 
 ## Connecting Your Own Broker Account
 
-1. Click the **Account Chip** in the top bar (labeled `Paper Trading`).
-2. Select your broker from the left sidebar.
+1. Click the **Account Chip** in the top bar (defaults to `Paper Trading`).
+2. Pick your broker from the left sidebar.
 3. For **cTrader Open API (Beta)**:
-   - Register your own free Open API app at [openapi.ctrader.com/apps](https://openapi.ctrader.com/apps) with Scope **Trading**.
+   - Register your own free app at [openapi.ctrader.com/apps](https://openapi.ctrader.com/apps) with **Trading** scope.
    - Add the exact Redirect URI shown in the modal (default: `http://127.0.0.1:8787/api/auth/callback`).
-   - Enter your **Client ID** and **Client Secret** — OmniTrading stores them strictly in `~/.config/omni-trading/auth.json` (`0600` permissions, readable only by your OS user) and never sends them anywhere except Spotware's official token endpoint.
+   - Enter your **Client ID** and **Client Secret** — saved strictly to `~/.config/omni-trading/auth.json` (`0600`) on your machine.
    - Click **Continue with cTrader** and approve access in the opened tab.
-4. Click **Clear saved broker credentials** anytime inside the modal to delete `auth.json` (your chart layouts, themes, and alerts are preserved).
+4. Click **Clear saved broker credentials** anytime to delete `auth.json` without losing your layouts, themes, or alerts.
 
 ---
 
-## Safety & Security Guardrails
+## Custom Indicators & Pine Script Add-on
 
-1. **Topbar Kill Switch**: One click halts all order validation server-side immediately.
-2. **Server-Enforced Order Size Cap**: Default max order limit of `20` lots enforced by the local Node server.
-3. **Live Account Opt-In**: Connected live accounts start disabled until you explicitly click **Enable Live** and acknowledge risk.
-4. **Local-Only Binding**: Defaults strictly to `127.0.0.1`. External bindings require `OMNI_AUTH_TOKEN` with opaque session cookies and failed-login rate limiting.
-5. **No Browser Secret Storage**: Broker API keys, secrets, and tokens are never written to `localStorage`.
-6. **Sanitized Local Audit Trail**: Order history entries record symbol/side/volume/timestamp only — never credentials.
-
-See [SECURITY.md](SECURITY.md) for the full security policy.
-
----
-
-## Adding Custom Indicators
-
-1. Drop your `.pine`, `.js`, or `.ts` indicator files into `custom-indicators/` (gitignored by default so private code stays off Git).
-2. Open the Indicators picker on any chart to load them immediately.
-3. Check [indicators/example_momentum_rsi.pine](indicators/example_momentum_rsi.pine) for an MIT-licensed example.
-
-## Optional Pine Script™ Add-on
-
-To keep OmniTrading 100% MIT-licensed and free of copyleft dependencies, the Pine execution engine (`@luxalgo/vela-pinets`, AGPL-3.0) is **not bundled**. If you redistribute a build containing it, AGPL-3.0 terms apply to that build. Install it locally for personal browser execution with:
-
-```bash
-npm run add:pine
-```
-
----
-
-## Generating Fresh Feature Screenshots
-
-To refresh or add Paper-Trading-only feature screenshots (4-chart grid, Order Flow Quad, Footprint Settings, Broker Modal, Pine Editor, Alerts) to `docs/images/`:
-
-```bash
-# Terminal 1: start OmniTrading in Paper Trading mode
-npm start
-
-# Terminal 2: capture clean screenshots into docs/images/
-node scripts/take_screenshots.mjs
-```
-
-Always inspect generated screenshots before committing to ensure no personal symbols, account IDs, or credentials appear.
+- Drop `.pine`, `.js`, or `.ts` files into **`custom-indicators/`** (gitignored so private strategies stay on your computer).
+- See [indicators/example_momentum_rsi.pine](indicators/example_momentum_rsi.pine) for an MIT-licensed example.
+- To keep OmniTrading 100% MIT-licensed, the AGPL-3.0 Pine execution engine (`@luxalgo/vela-pinets`) is **not bundled**. Install it locally for personal use with:
+  ```bash
+  npm run add:pine
+  ```
 
 ---
 
 ## Adding a Broker Adapter
 
 1. Copy [src/brokers/template/customBrokerAdapter.ts](src/brokers/template/customBrokerAdapter.ts) to `src/brokers/adapters/<broker-id>/adapter.ts`.
-2. Implement `BrokerAdapter` (handle credentials strictly server-side — never in `localStorage`).
+2. Implement `BrokerAdapter` — keep all secrets strictly on the local server (`~/.config/omni-trading/auth.json`), never in `localStorage`.
 3. Register it in `src/brokers/registry.ts`.
-4. Read [src/brokers/template/README.md](src/brokers/template/README.md) for details.
+4. See [src/brokers/template/README.md](src/brokers/template/README.md) for the complete interface guide.
 
 ---
 
-## Trading Risk Disclaimer
+## Risk Disclaimer & Attribution
 
-> **IMPORTANT NOTICE: PLEASE READ BEFORE USING THIS SOFTWARE**
-
-- **High Risk**: Trading forex, crypto, stocks, commodities, and derivatives carries substantial risk of loss and may not be suitable for all investors.
-- **No Financial Advice**: OmniTrading is an analytical and manual trade-routing tool — not a broker, custodian, or financial advisor.
-- **"AS IS" Warranty**: Provided under the MIT License without warranty of any kind. You are solely responsible for all trading decisions and credential security.
-- **Test in Paper Mode First**: Always verify any adapter or strategy in Paper Trading or Demo mode before considering real capital.
+- **High Risk:** Trading forex, crypto, stocks, commodities, and derivatives carries substantial risk of loss. OmniTrading is provided **"AS IS"** without warranty of any kind, is not a broker, holds no user funds, and provides no financial advice.
+- **Charting Engine:** Powered by **Vela™** ([luxalgo.com/vela](https://luxalgo.com/vela) / [velacharts.dev](https://velacharts.dev)) by LuxAlgo, licensed under Apache-2.0. All required attribution marks and watermarks are preserved intact.
+- **Independent Project:** Not affiliated with, sponsored by, or endorsed by LuxAlgo, Spotware/cTrader, Binance, Alpaca, Interactive Brokers, OANDA, MetaQuotes, or TradingView.
+- See [NOTICE](NOTICE), [MODIFICATIONS.md](MODIFICATIONS.md), and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) for full notices.
 
 ---
 
-## Legal & Attribution Notices
-
-- **Charting Engine**: Powered by **Vela™** ([https://luxalgo.com/vela](https://luxalgo.com/vela) / [https://velacharts.dev](https://velacharts.dev)), developed by LuxAlgo under the Apache License, Version 2.0.
-- **Independent Project**: OmniTrading is not affiliated with, sponsored by, or endorsed by LuxAlgo, Spotware/cTrader, Binance, Alpaca, Interactive Brokers, OANDA, MetaQuotes, or TradingView.
-- See [NOTICE](NOTICE), [MODIFICATIONS.md](MODIFICATIONS.md), and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) for full acknowledgments.
-
----
-
-## License
-
-OmniTrading is licensed under the [MIT License](LICENSE).  
-Copyright (c) 2026 Vassity.
+<div align="center">
+  <img src="omni-icon.svg" width="44" height="44" alt="OmniTrading" />
+  <br />
+  <sub>Licensed under the <a href="LICENSE">MIT License</a> · Copyright © 2026 <strong>Vassity</strong></sub>
+</div>
