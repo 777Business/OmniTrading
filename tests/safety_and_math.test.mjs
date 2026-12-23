@@ -6,7 +6,7 @@
  * 2. Trading safety guardrails (kill switch, max size, live account disabled default).
  * 3. Server security (Origin header validation, CSRF session token enforcement).
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -116,7 +116,7 @@ describe('2. Trading Safety Guardrails Validation', () => {
 });
 
 describe('3. Server Security & CSRF Protection', () => {
-  const SERVER_SESSION_TOKEN = 'secret-test-token-777';
+  const SERVER_SESSION_TOKEN = 'secret-test-token';
 
   function verifyCsrfToken(headers) {
     const token = headers['x-omni-session'];

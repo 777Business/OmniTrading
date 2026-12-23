@@ -8,7 +8,7 @@
  * Visualizes whale liquidity pools, resting bid/ask absorption walls,
  * and liquidity voids (Bookmap & TradingLite style).
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

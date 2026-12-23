@@ -7,7 +7,7 @@
  * protects against CSRF / DNS-rebinding, and provides broker integration
  * without ever exposing client credentials or tokens to external networks.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -46,8 +46,55 @@ const CONFIG_DIR =
 const CONFIG_FILE = path.join(CONFIG_DIR, 'auth.json');
 const REDIRECT_URI = `http://127.0.0.1:${PORT}/api/auth/callback`;
 
+// Load package metadata once for version and update-check repo slug
+let PKG_VERSION = '0.1.0';
+let GITHUB_REPO_SLUG = 'Vassity/OmniTrading';
+try {
+  const pkgRaw = JSON.parse(fsSync.readFileSync(path.join(APP_DIR, 'package.json'), 'utf8'));
+  if (pkgRaw.version) PKG_VERSION = String(pkgRaw.version);
+  const repoUrl = typeof pkgRaw.repository === 'string' ? pkgRaw.repository : pkgRaw.repository?.url || '';
+  const match = repoUrl.match(/github\.com[:/]([^/]+\/[^/.]+)(?:\.git)?/i);
+  if (match && match[1]) GITHUB_REPO_SLUG = match[1];
+} catch {
+  /* keep defaults */
+}
+
 // Per-session cryptographic CSRF token generated on server startup
 const SESSION_TOKEN = crypto.randomBytes(32).toString('hex');
+
+// Opaque session cookies for OMNI_AUTH_TOKEN login (never store raw token in cookie)
+const AUTH_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const authSessions = new Map(); // sessionId -> expiresAt
+
+// Rate limiting for /api/login-token (per client IP)
+const LOGIN_WINDOW_MS = 5 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 10;
+const loginAttempts = new Map(); // ip -> { count, resetAt }
+
+// Pending cTrader OAuth state values (CSRF protection for OAuth callback)
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const pendingOAuthStates = new Map(); // state -> createdAt
+
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function parseHostname(hostHeader) {
+  const raw = String(hostHeader || '').trim().toLowerCase();
+  if (!raw) return '';
+  if (raw.startsWith('[')) {
+    const end = raw.indexOf(']');
+    return end === -1 ? '' : raw.slice(1, end);
+  }
+  return raw.split(':')[0];
+}
+
+const STATIC_ALLOWLIST_FILES = new Set(['index.html', 'connected.html', 'omni-icon.svg']);
+const STATIC_ALLOWLIST_PREFIXES = ['dist/', 'sounds/', 'indicators/', 'custom-indicators/'];
 
 // Server-side trading safety guardrails state
 let killSwitchActive = false;
@@ -79,6 +126,22 @@ const MIME = {
 
 const marketDataCache = new Map();
 const CACHE_TTL_MS = 60 * 1000; // 1 minute cache
+const MAX_CACHE_ENTRIES = 200;
+
+function setCachedBars(key, bars) {
+  const now = Date.now();
+  if (marketDataCache.size >= MAX_CACHE_ENTRIES) {
+    for (const [k, v] of marketDataCache) {
+      if (now - v.timestamp >= CACHE_TTL_MS) marketDataCache.delete(k);
+    }
+    while (marketDataCache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = marketDataCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      marketDataCache.delete(oldestKey);
+    }
+  }
+  marketDataCache.set(key, { timestamp: now, bars });
+}
 
 const SYMBOL_MAP = {
   // Forex Majors & Crosses
@@ -173,7 +236,12 @@ function resolveYahooSymbol(symbol) {
 }
 
 function resolveYahooTimeframe(tf) {
-  const s = String(tf).toLowerCase();
+  const raw = String(tf).trim();
+  // Check case-sensitive Month tokens BEFORE lowercasing (1M/3M/12M/M vs 1m/3m/12m minutes)
+  if (raw === 'M' || raw === '1M' || raw === '3M' || raw === '12M' || raw === '1Y') {
+    return { interval: '1mo', range: '5y' };
+  }
+  const s = raw.toLowerCase();
   if (s.endsWith('t')) {
     const ticks = parseInt(s, 10) || 100;
     return { interval: '1m', range: '1d', tickBars: ticks };
@@ -211,11 +279,7 @@ function resolveYahooTimeframe(tf) {
     return { interval: '1d', range: '1y' };
   }
   if (s === 'w' || s === '1w' || s === '10080') return { interval: '1wk', range: '2y' };
-  if (
-    s === 'm' || s === '1m' || s === '43200' ||
-    s === '3m' || s === '129600' ||
-    s === '12m' || s === '518400' || s === '1y'
-  ) {
+  if (s === '1mo' || s === '3mo' || s === '43200' || s === '129600' || s === '518400' || s === '1y') {
     return { interval: '1mo', range: '5y' };
   }
   return { interval: '15m', range: '5d' };
@@ -265,12 +329,12 @@ async function fetchMarketBars(symbol, tf) {
   // If tick bars or range bars requested, return specialized synthetic/real tick series
   if (tickBars) {
     const bars = generateSyntheticBars(clean, 300, 1, 0, tickBars);
-    marketDataCache.set(cacheKey, { timestamp: Date.now(), bars });
+    setCachedBars(cacheKey, bars);
     return bars;
   }
   if (rangeBars) {
     const bars = generateSyntheticBars(clean, 300, 1, 0, 100);
-    marketDataCache.set(cacheKey, { timestamp: Date.now(), bars });
+    setCachedBars(cacheKey, bars);
     return bars;
   }
 
@@ -335,11 +399,11 @@ async function fetchMarketBars(symbol, tf) {
                 });
               }
             }
-            marketDataCache.set(cacheKey, { timestamp: Date.now(), bars: subBars });
+            setCachedBars(cacheKey, subBars);
             return subBars;
           }
 
-          marketDataCache.set(cacheKey, { timestamp: Date.now(), bars });
+          setCachedBars(cacheKey, bars);
           return bars;
         }
       }
@@ -354,7 +418,7 @@ async function fetchMarketBars(symbol, tf) {
     ? 1440
     : 15;
   const fallback = generateSyntheticBars(clean, 300, intervalMinutes || 15, subMinuteSeconds || 0);
-  marketDataCache.set(cacheKey, { timestamp: Date.now(), bars: fallback });
+  setCachedBars(cacheKey, fallback);
   return fallback;
 }
 
@@ -513,7 +577,10 @@ async function probeAccounts(config, environment, accessToken) {
           const t = traderRes.trader;
           const digits = t.moneyDigits ?? 2;
           balance = t.balance / Math.pow(10, digits);
-          balanceFormatted = `$${balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          if (t.depositAssetId === 2) currency = 'EUR';
+          else if (t.depositAssetId === 3) currency = 'GBP';
+          const prefix = currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : currency === 'USD' ? '$' : `${currency} `;
+          balanceFormatted = `${prefix}${balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         }
       } catch {
         /* balance check optional */
@@ -583,10 +650,16 @@ function getCookie(req, name) {
 
 function isAuthenticated(req) {
   if (!AUTH_TOKEN) return true;
-  const authHeader = req.headers.authorization;
-  if (authHeader === `Bearer ${AUTH_TOKEN}`) return true;
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    if (safeEqual(authHeader.slice(7), AUTH_TOKEN)) return true;
+  }
   const cookieToken = getCookie(req, 'omni_auth');
-  if (cookieToken === AUTH_TOKEN) return true;
+  if (cookieToken) {
+    const expiresAt = authSessions.get(cookieToken);
+    if (expiresAt && Date.now() < expiresAt) return true;
+    if (expiresAt) authSessions.delete(cookieToken);
+  }
   return false;
 }
 
@@ -667,12 +740,15 @@ const TOKEN_LOGIN_HTML = `<!DOCTYPE html>
 </html>`;
 
 function validateSecurity(req, res) {
-  // 1. Validate Host header
-  const host = req.headers.host || '';
+  // 1. Validate Host header strictly (prevent DNS rebinding such as localhost.evil.com)
+  const hostname = parseHostname(req.headers.host);
+  const configuredHost = String(HOST || '').toLowerCase();
   const isHostValid =
-    host.startsWith('localhost') ||
-    host.startsWith('127.0.0.1') ||
-    (HOST && (HOST === '0.0.0.0' || host.startsWith(HOST)));
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    (configuredHost === '0.0.0.0' && Boolean(hostname)) ||
+    (Boolean(configuredHost) && hostname === configuredHost);
 
   if (!isHostValid) {
     sendJson(res, 403, { error: 'Forbidden: Invalid Host header' });
@@ -683,11 +759,20 @@ function validateSecurity(req, res) {
   if (['POST', 'PUT', 'DELETE'].includes(req.method || '')) {
     const origin = req.headers.origin;
     if (origin) {
-      const originUrl = new URL(origin);
+      let originHostname = '';
+      try {
+        const originUrl = new URL(origin);
+        originHostname = originUrl.hostname.toLowerCase();
+      } catch {
+        sendJson(res, 403, { error: 'Forbidden: Cross-origin request rejected' });
+        return false;
+      }
       const isOriginValid =
-        originUrl.hostname === 'localhost' ||
-        originUrl.hostname === '127.0.0.1' ||
-        originUrl.hostname === HOST;
+        originHostname === 'localhost' ||
+        originHostname === '127.0.0.1' ||
+        originHostname === '::1' ||
+        originHostname === hostname ||
+        (configuredHost !== '0.0.0.0' && originHostname === configuredHost);
       if (!isOriginValid) {
         sendJson(res, 403, { error: 'Forbidden: Cross-origin request rejected' });
         return false;
@@ -721,8 +806,8 @@ function validateSecurity(req, res) {
 
 // Session Token verification for trading & auth modification endpoints
 function requireSessionToken(req, res) {
-  const token = req.headers['x-omni-session'];
-  if (!token || token !== SESSION_TOKEN) {
+  const token = String(req.headers['x-omni-session'] || '');
+  if (!token || !safeEqual(token, SESSION_TOKEN)) {
     sendJson(res, 403, { error: 'Forbidden: Invalid or missing session token (CSRF protection)' });
     return false;
   }
@@ -767,7 +852,7 @@ async function getUpdateStatus() {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch('https://api.github.com/repos/777Business/OmniTrading/commits/main', {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/commits/main`, {
       headers: {
         'User-Agent': 'OmniTrading-Desktop',
         'Accept': 'application/vnd.github.v3+json',
@@ -816,29 +901,48 @@ const server = http.createServer(async (req, res) => {
 
     // Health Check
     if (pathname === '/api/health') {
-      sendJson(res, 200, { ok: true, name: 'OmniTrading', version: '0.1.0' });
+      sendJson(res, 200, { ok: true, name: 'OmniTrading', version: PKG_VERSION });
       return;
     }
 
-    // Token Login (Sets HttpOnly, SameSite=Strict cookie)
+    // Token Login (Sets opaque HttpOnly, SameSite=Strict session cookie)
     if (pathname === '/api/login-token' && req.method === 'POST') {
+      const clientIp = req.socket?.remoteAddress || 'unknown';
+      const now = Date.now();
+      const attempt = loginAttempts.get(clientIp);
+      if (attempt && now < attempt.resetAt && attempt.count >= LOGIN_MAX_ATTEMPTS) {
+        sendJson(res, 429, { error: 'Too many failed attempts. Please wait a few minutes.' });
+        return;
+      }
+
       const body = await readJson(req);
-      if (AUTH_TOKEN && body.token === AUTH_TOKEN) {
+      if (AUTH_TOKEN && safeEqual(String(body.token || ''), AUTH_TOKEN)) {
+        loginAttempts.delete(clientIp);
+        const sessionId = crypto.randomBytes(32).toString('hex');
+        authSessions.set(sessionId, now + AUTH_SESSION_TTL_MS);
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
-          'Set-Cookie': `omni_auth=${encodeURIComponent(AUTH_TOKEN)}; Path=/; HttpOnly; SameSite=Strict`,
+          'Set-Cookie': `omni_auth=${sessionId}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(AUTH_SESSION_TTL_MS / 1000)}`,
           'X-Content-Type-Options': 'nosniff',
           'X-Frame-Options': 'DENY',
         });
         res.end(JSON.stringify({ ok: true }));
         return;
       }
+
+      const nextCount = attempt && now < attempt.resetAt ? attempt.count + 1 : 1;
+      loginAttempts.set(clientIp, {
+        count: nextCount,
+        resetAt: attempt && now < attempt.resetAt ? attempt.resetAt : now + LOGIN_WINDOW_MS,
+      });
       sendJson(res, 401, { error: 'Invalid access token' });
       return;
     }
 
-    // Token Logout (Clears cookie)
+    // Token Logout (Invalidates opaque session & clears cookie)
     if (pathname === '/api/logout-token' && req.method === 'POST') {
+      const cookieToken = getCookie(req, 'omni_auth');
+      if (cookieToken) authSessions.delete(cookieToken);
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Set-Cookie': `omni_auth=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`,
@@ -977,6 +1081,7 @@ const server = http.createServer(async (req, res) => {
 
     // Save Custom Indicator Script (Pine Script / TypeScript)
     if (pathname === '/api/indicators' && req.method === 'POST') {
+      if (!requireSessionToken(req, res)) return;
       const body = await readJson(req);
       const code = String(body.code || '').trim();
       const rawName = String(body.name || 'custom_indicator').trim();
@@ -1045,6 +1150,113 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // cTrader OAuth Authorization URL
+    if (pathname === '/api/auth/url' && req.method === 'GET') {
+      const config = await readConfig();
+      if (!config.app?.clientId || !config.app?.clientSecret) {
+        sendJson(res, 400, { error: 'Save your cTrader Client ID and Client Secret first.' });
+        return;
+      }
+      const now = Date.now();
+      for (const [k, created] of pendingOAuthStates) {
+        if (now - created > OAUTH_STATE_TTL_MS) pendingOAuthStates.delete(k);
+      }
+      const state = crypto.randomBytes(24).toString('hex');
+      pendingOAuthStates.set(state, now);
+
+      const authUrl = new URL('https://openapi.ctrader.com/apps/auth');
+      authUrl.searchParams.set('client_id', config.app.clientId);
+      authUrl.searchParams.set('redirect_uri', REDIRECT_URI);
+      authUrl.searchParams.set('scope', 'trading');
+      authUrl.searchParams.set('state', state);
+
+      sendJson(res, 200, { url: authUrl.toString(), redirectUri: REDIRECT_URI });
+      return;
+    }
+
+    // cTrader OAuth Callback (exchanges code for token strictly server-side)
+    if (pathname === '/api/auth/callback' && req.method === 'GET') {
+      const errParam = url.searchParams.get('error');
+      const code = url.searchParams.get('code');
+      const state = url.searchParams.get('state') || '';
+      const config = await readConfig();
+
+      if (errParam) {
+        config.authError = `OAuth error: ${String(errParam).slice(0, 120)}`;
+        await writeConfig(config);
+        sendText(res, 400, `cTrader authorization failed: ${errParam}. You may close this tab.`);
+        return;
+      }
+
+      const createdAt = pendingOAuthStates.get(state);
+      pendingOAuthStates.delete(state);
+      if (!createdAt || Date.now() - createdAt > OAUTH_STATE_TTL_MS) {
+        config.authError = 'OAuth state invalid or expired. Please try connecting again.';
+        await writeConfig(config);
+        sendText(res, 400, 'Invalid or expired OAuth state. Please close this tab and try again from OmniTrading.');
+        return;
+      }
+
+      if (!code || !config.app?.clientId || !config.app?.clientSecret) {
+        sendText(res, 400, 'Missing authorization code or broker app credentials.');
+        return;
+      }
+
+      try {
+        const tokenUrl = new URL('https://openapi.ctrader.com/apps/token');
+        tokenUrl.searchParams.set('grant_type', 'authorization_code');
+        tokenUrl.searchParams.set('code', code);
+        tokenUrl.searchParams.set('redirect_uri', REDIRECT_URI);
+        tokenUrl.searchParams.set('client_id', config.app.clientId);
+        tokenUrl.searchParams.set('client_secret', config.app.clientSecret);
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15_000);
+        const tokenRes = await fetch(tokenUrl.toString(), { signal: controller.signal });
+        clearTimeout(timer);
+        const tokenData = await tokenRes.json().catch(() => ({}));
+
+        if (!tokenRes.ok || !tokenData.accessToken) {
+          const msg = tokenData.description || tokenData.errorCode || 'Token exchange failed';
+          config.authError = msg;
+          await writeConfig(config);
+          sendText(res, 502, `cTrader token exchange failed: ${msg}`);
+          return;
+        }
+
+        config.tokens = {
+          accessToken: tokenData.accessToken,
+          refreshToken: tokenData.refreshToken || null,
+          expiresIn: tokenData.expiresIn || null,
+          obtainedAt: Date.now(),
+        };
+        config.authError = null;
+
+        // Probe both demo and live accounts
+        const accounts = [];
+        for (const env of ['demo', 'live']) {
+          try {
+            const probed = await probeAccounts(config, env, tokenData.accessToken);
+            accounts.push(...probed);
+          } catch {
+            /* environment probe optional if user has only demo or live */
+          }
+        }
+        config.accounts = accounts;
+        await writeConfig(config);
+
+        res.writeHead(302, { Location: '/connected.html', 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      } catch (err) {
+        const msg = err?.message || 'Failed to complete cTrader OAuth callback';
+        config.authError = msg;
+        await writeConfig(config);
+        sendText(res, 502, `cTrader connection error: ${msg}`);
+        return;
+      }
+    }
+
     // Sign out
     if (pathname === '/api/auth/logout' && req.method === 'POST') {
       if (!requireSessionToken(req, res)) return;
@@ -1109,8 +1321,8 @@ const server = http.createServer(async (req, res) => {
       if (!requireSessionToken(req, res)) return;
       const body = await readJson(req);
       const brokerId = String(body.brokerId || '').trim();
-      if (!brokerId) {
-        sendJson(res, 400, { error: 'brokerId is required' });
+      if (!brokerId || !/^[a-z0-9-]+$/i.test(brokerId)) {
+        sendJson(res, 400, { error: 'Valid brokerId is required' });
         return;
       }
       const config = await readConfig();
@@ -1167,7 +1379,7 @@ const server = http.createServer(async (req, res) => {
       if (!isGitRepo) {
         sendJson(res, 400, {
           success: false,
-          error: 'This installation is not a Git repository. To update, pull changes via Git or download the latest release from https://github.com/777Business/OmniTrading',
+          error: `This installation is not a Git repository. To update, pull changes via Git or download the latest release from https://github.com/${GITHUB_REPO_SLUG}`,
         });
         return;
       }
@@ -1257,10 +1469,28 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // Static Assets
+    // Static Assets (strict allowlist: never serve .git/, .env, server/, scripts/, tests/, package.json)
     let relative = pathname === '/' ? 'index.html' : pathname.slice(1);
-    const resolved = path.resolve(APP_DIR, relative);
-    if (!resolved.startsWith(APP_DIR)) {
+    try {
+      relative = decodeURIComponent(relative);
+    } catch {
+      sendJson(res, 400, { error: 'Bad request' });
+      return;
+    }
+    const normalizedRel = path.posix.normalize(relative.replace(/\\/g, '/')).replace(/^\/+/, '');
+    const hasDotSegment = normalizedRel.split('/').some((seg) => seg.startsWith('.') || seg === '..');
+    const isAllowed =
+      !hasDotSegment &&
+      (STATIC_ALLOWLIST_FILES.has(normalizedRel) ||
+        STATIC_ALLOWLIST_PREFIXES.some((prefix) => normalizedRel.startsWith(prefix)));
+
+    if (!isAllowed) {
+      sendJson(res, 403, { error: 'Forbidden' });
+      return;
+    }
+
+    const resolved = path.resolve(APP_DIR, normalizedRel);
+    if (!resolved.startsWith(APP_DIR + path.sep)) {
       sendJson(res, 403, { error: 'Forbidden' });
       return;
     }
@@ -1389,7 +1619,15 @@ wss.on('connection', async (clientWs, req) => {
 });
 
 server.on('upgrade', async (req, socket, head) => {
-  if (!validateSecurity(req, { writeHead: () => {}, end: () => {} })) {
+  let rejectedStatus = 403;
+  const mockRes = {
+    writeHead(code) { rejectedStatus = Number(code) || 403; },
+    end() {},
+  };
+  if (!validateSecurity(req, mockRes)) {
+    try {
+      socket.write(`HTTP/1.1 ${rejectedStatus} ${rejectedStatus === 401 ? 'Unauthorized' : 'Forbidden'}\r\nConnection: close\r\n\r\n`);
+    } catch {}
     socket.destroy();
     return;
   }

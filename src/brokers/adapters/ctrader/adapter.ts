@@ -4,7 +4,7 @@
  * Connects to cTrader Open API via the local OmniTrading secure helper service.
  * Supports multi-account selection, live market data, and order execution.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -70,7 +70,9 @@ export class CTraderAdapter implements BrokerAdapter {
   private client: CtClient | null = null;
   private provider: CtProvider | null = null;
   private activeAccount: BrokerAccount | null = null;
+  private activeAccountId = 0;
   private accountsCache: BrokerAccount[] = [];
+  private lightSymbolsCache: Array<{ symbolId: number; symbolName?: string; enabled?: boolean }> = [];
   private ordersHistory: any[] = [];
 
   public async connect(_credentials: Record<string, any>, _env: BrokerEnvironment): Promise<void> {
@@ -123,11 +125,14 @@ export class CTraderAdapter implements BrokerAdapter {
     const target = accounts.find((a) => a.id === accountId || a.handle === accountId);
     if (!target) throw new Error(`cTrader account ${accountId} not found.`);
 
-    if (this.activeAccount?.handle !== target.handle) {
+    if (this.activeAccount?.handle !== target.handle || !this.client?.connected) {
+      this.provider?.destroy();
       this.client?.close();
       this.client = new CtClient();
-      await this.client.connect(target.handle);
-      this.provider = new CtProvider(this.client, 0);
+      await this.client.connectProxy(target.handle);
+      this.lightSymbolsCache = [];
+      this.activeAccountId = Number((target as any).ctidAccountId || 0);
+      this.provider = new CtProvider(this.client, this.activeAccountId);
       this.activeAccount = target;
     }
 
@@ -140,19 +145,49 @@ export class CTraderAdapter implements BrokerAdapter {
 
   public createDataProvider(account: BrokerAccount): any {
     if (!this.client || this.activeAccount?.handle !== account.handle) {
+      this.provider?.destroy();
       this.client?.close();
       this.client = new CtClient();
-      this.client.connect(account.handle);
-      this.provider = new CtProvider(this.client, 0);
+      this.lightSymbolsCache = [];
+      this.activeAccountId = Number((account as any).ctidAccountId || 0);
+      void this.client.connectProxy(account.handle).catch((err) => {
+        console.error('[ctrader] Failed to connect proxy:', err);
+      });
+      this.provider = new CtProvider(this.client, this.activeAccountId);
       this.activeAccount = account;
     }
     return this.provider;
   }
 
+  private async resolveCtSymbol(symbol: string): Promise<{ id: number; digits?: number; pipPosition?: number; lotSize?: number; minVolume?: number; stepVolume?: number; maxVolume?: number; baseAsset?: string; quoteAsset?: string } | null> {
+    if (!this.client) return null;
+    if (this.lightSymbolsCache.length === 0) {
+      this.lightSymbolsCache = await this.client.symbols(this.activeAccountId);
+    }
+    const raw = symbol.includes(':') ? symbol.split(':')[1] : symbol;
+    const key = raw.trim().toUpperCase().replace(/[\/\s_-]/g, '');
+    const light = this.lightSymbolsCache.find((s) => {
+      const n = String(s.symbolName || '').toUpperCase().replace(/[\/\s_-]/g, '');
+      return n === key;
+    });
+    if (!light) return null;
+    const details = await this.client.symbolsById(this.activeAccountId, [light.symbolId]);
+    const detail = details[0] || {};
+    return {
+      id: light.symbolId,
+      digits: detail.digits,
+      pipPosition: detail.pipPosition,
+      lotSize: detail.lotSize,
+      minVolume: detail.minVolume,
+      stepVolume: detail.stepVolume,
+      maxVolume: detail.maxVolume,
+    };
+  }
+
   public async getSymbolSpec(symbol: string): Promise<SymbolSpec> {
-    if (this.client) {
+    if (this.client?.connected) {
       try {
-        const ctSym = await this.client.resolveSymbol(symbol);
+        const ctSym = await this.resolveCtSymbol(symbol);
         if (ctSym) {
           const stepVol = (ctSym.stepVolume || 100) / (ctSym.lotSize || 100000);
           const minVol = (ctSym.minVolume || 100) / (ctSym.lotSize || 100000);
@@ -189,20 +224,22 @@ export class CTraderAdapter implements BrokerAdapter {
   }
 
   public async placeOrder(order: OrderRequest): Promise<OrderResult> {
-    if (!this.client) throw new Error('cTrader client is not connected.');
+    if (!this.client?.connected) throw new Error('cTrader client is not connected.');
 
-    const ctSym = await this.client.resolveSymbol(order.symbol);
+    const ctSym = await this.resolveCtSymbol(order.symbol);
     if (!ctSym) throw new Error(`Symbol ${order.symbol} could not be resolved.`);
 
     const lotSize = ctSym.lotSize || 100000;
     const rawVolume = Math.round(order.volume * lotSize);
 
-    const res = await this.client.sendOrder({
+    const res: any = await this.client.newOrder({
+      accountId: this.activeAccountId,
       symbolId: ctSym.id,
-      side: order.side === 'buy' ? 'BUY' : 'SELL',
+      tradeSide: order.side,
       volume: rawVolume,
       stopLoss: order.stopLoss,
       takeProfit: order.takeProfit,
+      comment: order.comment || 'OmniTrading',
     });
 
     if (res.error) {
@@ -236,8 +273,9 @@ export class CTraderAdapter implements BrokerAdapter {
   }
 
   public async modifyPosition(req: ModifyPositionRequest): Promise<void> {
-    if (!this.client) throw new Error('cTrader client is not connected.');
-    await this.client.modifyPosition({
+    if (!this.client?.connected) throw new Error('cTrader client is not connected.');
+    await this.client.amendPositionSLTP({
+      accountId: this.activeAccountId,
       positionId: Number(req.positionId),
       stopLoss: req.stopLoss,
       takeProfit: req.takeProfit,
@@ -248,14 +286,28 @@ export class CTraderAdapter implements BrokerAdapter {
   }
 
   public async closePosition(positionId: string, volume?: number): Promise<void> {
-    if (!this.client) throw new Error('cTrader client is not connected.');
-    await this.client.closePosition(Number(positionId), volume);
+    if (!this.client?.connected) throw new Error('cTrader client is not connected.');
+    let rawVol = volume ? Math.round(volume * 100000) : 0;
+    if (!rawVol) {
+      const positions = await this.client.getPositions(this.activeAccountId);
+      const list = Array.isArray((positions as any).position) ? (positions as any).position : [];
+      const found = list.find((p: any) => String(p.positionId) === String(positionId));
+      rawVol = Number(found?.tradeData?.volume || 0);
+    }
+    if (!rawVol) {
+      throw new Error(`Unable to determine volume to close position ${positionId}.`);
+    }
+    await this.client.closePosition({
+      accountId: this.activeAccountId,
+      positionId: Number(positionId),
+      volume: rawVol,
+    });
     this.ordersHistory.unshift({
       id: `ctrader-close-${positionId}-${Date.now()}`,
       symbol: 'POSITION',
       side: 'close',
       type: 'market',
-      volume: volume || 0,
+      volume: rawVol / 100000,
       price: 0,
       status: 'CLOSED',
       time: Date.now(),
@@ -284,9 +336,9 @@ export class CTraderAdapter implements BrokerAdapter {
   }
 
   public async getPositions(): Promise<Position[]> {
-    if (!this.client) return [];
+    if (!this.client?.connected) return [];
     try {
-      const raw = await this.client.reconcile();
+      const raw: any = await this.client.getPositions(this.activeAccountId);
       const list = raw.position || [];
       return list.map((p: any) => ({
         id: String(p.positionId),
@@ -306,19 +358,29 @@ export class CTraderAdapter implements BrokerAdapter {
   }
 
   public onQuote(symbol: string, cb: (quote: { bid: number; ask: number; time: number }) => void): () => void {
-    if (!this.client) return () => {};
+    if (!this.client?.connected) return () => {};
     let active = true;
-
-    this.client.resolveSymbol(symbol).then((ctSym) => {
-      if (!active || !ctSym || !this.client) return;
-      return this.client.subscribeSpots(ctSym.id, (bid, ask) => {
-        if (!active) return;
-        cb({ bid, ask, time: Date.now() });
-      });
+    let subscribedSymbolId: number | null = null;
+    const offEvent = this.client.onEvent((msg) => {
+      if (!active || msg.payloadType !== 2131 || subscribedSymbolId == null) return;
+      const p = msg.payload || {};
+      if (Number(p.symbolId) !== subscribedSymbolId) return;
+      const bid = Number(p.bid || 0) / 100_000;
+      const ask = Number(p.ask || 0) / 100_000;
+      if (bid > 0 || ask > 0) {
+        cb({ bid: bid > 0 ? bid : ask, ask: ask > 0 ? ask : bid, time: Number(p.timestamp || Date.now()) });
+      }
     });
+
+    void this.resolveCtSymbol(symbol).then((ctSym) => {
+      if (!active || !ctSym || !this.client?.connected) return;
+      subscribedSymbolId = ctSym.id;
+      return this.client.subscribeSpots(this.activeAccountId, ctSym.id);
+    }).catch(() => undefined);
 
     return () => {
       active = false;
+      offEvent();
     };
   }
 

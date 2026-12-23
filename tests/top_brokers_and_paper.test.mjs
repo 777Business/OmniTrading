@@ -6,7 +6,7 @@
  * 2. All 5 new broker adapters (IBKR, Binance, Alpaca, OANDA, MetaTrader 5) credential schemas.
  * 3. Server market data proxy & multi-broker persistence endpoints.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

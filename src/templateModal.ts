@@ -134,17 +134,18 @@ export function openSaveChartTemplateModal(currentConfig: any, onSaved?: (name: 
 
   const backdrop = document.createElement('div');
   backdrop.id = 'vela-save-template-modal';
+  backdrop.className = 'ct-overlay omni-modal';
   backdrop.style.cssText = `
     position: fixed;
     inset: 0;
-    z-index: 100000;
+    z-index: 1000;
     background: rgba(0, 0, 0, 0.65);
     backdrop-filter: blur(2px);
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: inherit;
-    color: var(--vela-fg-bright, #f8fafc);
+    color: var(--vela-fg-bright, var(--ct-text));
   `;
 
   const modal = document.createElement('div');
@@ -198,7 +199,20 @@ export function openSaveChartTemplateModal(currentConfig: any, onSaved?: (name: 
   const btnCancel = modal.querySelector('.btn-cancel') as HTMLButtonElement;
   const btnSave = modal.querySelector('.btn-save') as HTMLButtonElement;
 
-  const close = () => backdrop.remove();
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    } else if (e.key === 'Enter' && document.activeElement === inputName) {
+      e.preventDefault();
+      btnSave.click();
+    }
+  };
+  const close = () => {
+    window.removeEventListener('keydown', onKey);
+    backdrop.remove();
+  };
+  window.addEventListener('keydown', onKey);
 
   btnClose.onclick = close;
   btnCancel.onclick = close;

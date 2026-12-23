@@ -42,10 +42,12 @@ To connect OmniTrading's web UI to your local MT5 terminal, a local gateway serv
    ```cmd
    pip install MetaTrader5
    ```
-3. Start the local bridge:
+3. Start the local bridge (optionally setting `OMNI_MT5_TOKEN` so only authorized local requests can send orders):
    ```cmd
+   set OMNI_MT5_TOKEN=choose-a-random-local-token
    python scripts/mt5-bridge.py --port 8000
    ```
+   The bridge validates `Host` headers and restricts CORS strictly to localhost origins so external websites cannot trigger orders on your terminal.
 4. In OmniTrading:
    - Click **Connect Broker** (topbar).
    - Select **MetaTrader 5 (Forex & Prop Firms)**.

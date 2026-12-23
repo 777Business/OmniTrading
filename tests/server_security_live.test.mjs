@@ -7,7 +7,7 @@
  * 3. Missing CSRF session token rejected with 403.
  * 4. Valid session token succeeds with 200.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

@@ -8,7 +8,7 @@
  * Eliminates time distortion, highlights market speed and volume velocity,
  * and enables ultra-precise micro-structure execution timing (Sierra Chart & NinjaTrader style).
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

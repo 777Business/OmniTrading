@@ -14,7 +14,7 @@
  * - 1-Click '+ TP' / '+ SL' quick bracket buttons on entry badge
  * - Native Vela theme colors (emerald #089981 / red #f23645 / accent #22d3a5)
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -89,7 +89,7 @@ export function openTagAlignmentModal(onSelect?: (align: TagAlignment) => void):
   backdrop.style.cssText = `
     position: fixed;
     inset: 0;
-    z-index: 100000;
+    z-index: 1000;
     background: rgba(0, 0, 0, 0.72);
     backdrop-filter: blur(4px);
     display: flex;

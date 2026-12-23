@@ -8,7 +8,7 @@
  * 4. Mobile responsiveness (@media queries, safe areas).
  * 5. In-app auto-updater endpoints (/api/system/update-status & CSRF on perform-update).
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

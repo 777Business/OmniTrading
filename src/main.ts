@@ -6,7 +6,7 @@
  * multi-account management, top navigation bar, Pine Script editor,
  * cell splitting and grouping, and server-enforced safety guardrails.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -305,7 +305,7 @@ function initSideMenuBar(): void {
         run: () => {
           watchlist.toggle();
         },
-        isActive: () => watchlist.isOpen(),
+        isActive: () => Boolean(watchlist.isOpen),
       },
       {
         id: 'replay',
@@ -847,6 +847,9 @@ export function debouncedAutoSaveWorkspace(ws?: VelaWorkspace | null, delayMs = 
 
 (window as any).__omniAutoSave = () => autoSaveWorkspace(workspace);
 (window as any).__omniDebouncedAutoSave = (delayMs?: number) => debouncedAutoSaveWorkspace(workspace, delayMs);
+(window as any).__duplicateIndicator = (id: string) => {
+  if (workspace && id) duplicateIndicator(workspace, id, showToast);
+};
 
 // ---- Toast Notifications --------------------------------------------------
 
@@ -856,7 +859,7 @@ export function showToast(message: string, durationMs = 3000): void {
 
   const toast = document.createElement('div');
   toast.className = 'vela-alert-toast';
-  toast.innerHTML = message;
+  toast.textContent = message;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), durationMs);
 }
@@ -868,27 +871,27 @@ function checkRiskDisclaimer(): void {
   if (accepted === 'true') return;
 
   const modal = document.createElement('div');
-  modal.className = 'ct-overlay';
-  modal.style.zIndex = '999999';
+  modal.className = 'ct-overlay omni-modal';
+  modal.style.zIndex = '1000';
 
   modal.innerHTML = `
-    <div class="ct-card" style="max-width: 520px; background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.8);">
-      <header style="display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #1e293b; padding-bottom: 14px;">
+    <div class="ct-card" style="max-width: 520px; background: var(--vela-surface-elev, var(--ct-panel)); border: 1px solid var(--vela-border, var(--ct-border)); border-radius: 12px; padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.45);">
+      <header style="display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--vela-border, var(--ct-border)); padding-bottom: 14px;">
         <div style="font-size: 24px;">⚖️</div>
         <div>
-          <h2 style="margin: 0; font-size: 17px; color: #f8fafc; font-weight: 700;">Trading Risk Disclaimer</h2>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">Please read carefully before using OmniTrading</p>
+          <h2 style="margin: 0; font-size: 17px; color: var(--vela-fg-bright, var(--ct-text)); font-weight: 700;">Trading Risk Disclaimer</h2>
+          <p style="margin: 2px 0 0; font-size: 12px; color: var(--vela-fg-muted, var(--ct-muted));">Please read carefully before using OmniTrading</p>
         </div>
       </header>
 
-      <div style="margin: 16px 0; font-size: 13px; color: #cbd5e1; line-height: 1.5; display: flex; flex-direction: column; gap: 10px;">
-        <p>Trading financial instruments (forex, stocks, crypto, commodities, futures) involves substantial risk of loss and is not suitable for every investor. You may lose all or more of your initial capital.</p>
-        <p>OmniTrading is an open-source software tool provided on an <strong>"AS IS"</strong> basis without warranty of any kind. OmniTrading is <strong>not a broker</strong>, does not hold custody of funds, and does not provide financial or investment advice.</p>
-        <p>You are solely responsible for all orders, trades, and broker credentials. Always test your strategies using Paper Trading before considering live execution.</p>
+      <div style="margin: 16px 0; font-size: 13px; color: var(--vela-fg, var(--ct-text)); line-height: 1.5; display: flex; flex-direction: column; gap: 10px;">
+        <p style="margin:0;">Trading financial instruments (forex, stocks, crypto, commodities, futures) involves substantial risk of loss and is not suitable for every investor. You may lose all or more of your initial capital.</p>
+        <p style="margin:0;">OmniTrading is an open-source software tool provided on an <strong>"AS IS"</strong> basis without warranty of any kind. OmniTrading is <strong>not a broker</strong>, does not hold custody of funds, and does not provide financial or investment advice.</p>
+        <p style="margin:0;">You are solely responsible for all orders, trades, and broker credentials. Always test your strategies using Paper Trading before considering live execution.</p>
       </div>
 
       <footer style="display: flex; justify-content: flex-end; margin-top: 18px;">
-        <button type="button" class="btn-accept-risk" style="padding: 10px 22px; background: #2563eb; color: #fff; border: none; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer;">
+        <button type="button" class="btn-accept-risk" style="padding: 10px 22px; background: var(--vela-accent, #22d3a5); color: #0b0e11; border: none; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer;">
           I Understand &amp; Accept
         </button>
       </footer>
@@ -911,12 +914,22 @@ async function mountApp(initialSymbol?: string, initialTf?: string): Promise<voi
     app.innerHTML = '<div id="chart" style="width:100%;height:100%;"></div>';
   }
 
+  // Fetch CSRF session token and sync server-enforced safety state before mounting UI
+  try {
+    const session = await api.getSession();
+    isKillSwitchActive = Boolean(session.killSwitchActive);
+  } catch (err) {
+    console.warn('[omni] Failed to fetch initial session token:', err);
+  }
+
   const registry = BrokerRegistry.getInstance();
+  await registry.restoreSavedConnection();
   const adapter = registry.getActiveAdapter();
   const activeAcc = registry.getActiveAccount();
   (window as any).omniBrokerRegistry = registry;
 
-  const sym = initialSymbol || DEFAULT_SYMBOL;
+  const savedPrefs = loadPrefs();
+  const sym = initialSymbol || savedPrefs.defaultSymbol || DEFAULT_SYMBOL;
   const tf = initialTf || DEFAULT_TIMEFRAME;
 
   registerAllThemes();
@@ -1138,9 +1151,9 @@ function initWorkspaceFeatures(ws: VelaWorkspace): void {
   updateTopbarAlertBadge();
   initAlertsWorkspaceWiring(ws);
 
-  // Continuous real-time price tick synchronization loop (alerts, positions, quickTrade, and trading panel)
+  // Continuous real-time price tick synchronization loop (paused when tab is hidden)
   setInterval(() => {
-    if (!workspace) return;
+    if (!workspace || document.visibilityState === 'hidden') return;
     const adapter = BrokerRegistry.getInstance().getActiveAdapter();
     workspace.cells().forEach((cell) => {
       const sym = cell.symbol;
@@ -1230,10 +1243,13 @@ function mountTickCounter(topbarRight: HTMLElement): void {
   }
 }
 
-function mountTopbarControls(): void {
+function mountTopbarControls(retries = 20): void {
   setTimeout(() => {
     const topbarRight = document.querySelector('.vela-topbar-right');
-    if (!topbarRight) return;
+    if (!topbarRight) {
+      if (retries > 0) mountTopbarControls(retries - 1);
+      return;
+    }
 
     // 1. Kill Switch Button
     if (!killSwitchBtn) {
@@ -1386,7 +1402,15 @@ function updateBrokerChipUI(): void {
 }
 
 function escapeHtml(t: string): string {
-  return t.replace(/[&<>"']/g, '');
+  return String(t ?? '').replace(/[&<>"']/g, (c) => {
+    switch (c) {
+      case '&': return '&amp;';
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '"': return '&quot;';
+      default: return '&#39;';
+    }
+  });
 }
 
 // ---- Standard Keyboard Shortcuts & Quick Timeframe Switcher --------------
@@ -1550,9 +1574,8 @@ document.addEventListener('keydown', (event) => {
 
   // ArrowUp / ArrowDown timeframe stepping (only when not interacting with open menus/modals)
   if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-    // If a menu, popover, or modal is open in the DOM, let native/Zag keyboard navigation work without interference
     const isMenuOrModalOpen = !!document.querySelector(
-      '[role="menu"], [data-scope="menu"], [data-part="content"], [data-part="positioner"], .vela-dropdown-menu, .vela-widget-tf-menu, .vela-popover, .omni-modal, .ct-modal, dialog[open], #tv-quick-tf-modal'
+      '[role="menu"], [data-scope="menu"], [data-part="content"], [data-part="positioner"], .vela-dropdown-menu, .vela-widget-tf-menu, .vela-popover, .omni-modal, .ct-modal, .ct-overlay, dialog[open], #tv-quick-tf-modal, #omni-broker-modal, #omni-about-modal, #omni-update-modal, #omni-custom-tf-modal'
     );
     if (isMenuOrModalOpen) {
       return;
@@ -1583,9 +1606,9 @@ document.addEventListener('keydown', (event) => {
   }
 
   // Direct numeric / letter timeframe switcher (TradingView style)
-  if (!event.ctrlKey && !event.altKey && !event.metaKey) {
+  if (!event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
     const isMenuOrModalOpen = !!document.querySelector(
-      '[role="menu"], [data-scope="menu"], [data-part="content"], [data-part="positioner"], .vela-dropdown-menu, .vela-widget-tf-menu, .vela-popover, .omni-modal, .ct-modal, dialog[open], #tv-quick-tf-modal'
+      '[role="menu"], [data-scope="menu"], [data-part="content"], [data-part="positioner"], .vela-dropdown-menu, .vela-widget-tf-menu, .vela-popover, .omni-modal, .ct-modal, .ct-overlay, dialog[open], #tv-quick-tf-modal, #omni-broker-modal, #omni-about-modal, #omni-update-modal, #omni-custom-tf-modal'
     );
     if (!isMenuOrModalOpen) {
       if (

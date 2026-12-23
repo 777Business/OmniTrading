@@ -5,7 +5,7 @@
  * Commodities (Gold, Silver, Oil), Cryptocurrencies, and US Equities.
  * Requires zero setup or API keys. Orders execute against real and simulated market feeds.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -40,7 +40,7 @@ const DEFAULT_ACCOUNTS_DEF = [
   {
     id: 'paper-universal',
     handle: 'paper-universal-multi-asset',
-    accountNumber: 'SIM-ALL-777',
+    accountNumber: 'SIM-ALL-01',
     name: 'Omni Universal Paper (Multi-Asset: Forex, Gold, Crypto, Stocks)',
     currency: 'USD',
     defaultBalance: 50000,
@@ -135,8 +135,9 @@ export class PaperTradingAdapter implements BrokerAdapter {
       window.addEventListener('omni:price-tick', handleTick);
       window.addEventListener('vela:price-tick', handleTick);
 
-      // Continuous active position sync to ensure live PnL and current price for paper trading
+      // Continuous active position sync (skips work when no positions open or tab hidden)
       setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         const accState = this.getActiveAccountState();
         if (!accState.positions || accState.positions.length === 0) return;
         const ws = (window as any).workspace;
@@ -503,8 +504,9 @@ export class PaperTradingAdapter implements BrokerAdapter {
     const closePrice = pos.side === 'buy' ? quote.bid : quote.ask;
     const pnlPoints = pos.side === 'buy' ? closePrice - pos.entryPrice : pos.entryPrice - closePrice;
     const closeVol = volume && volume < pos.volume ? volume : pos.volume;
-    let realizedPnL = pnlPoints * closeVol * spec.lotSize;
-    if (pos.symbol.endsWith('JPY') && closePrice > 0) {
+    const cleanSym = this.normalizeSymbol(pos.symbol);
+    let realizedPnL = pnlPoints * closeVol * (spec.lotSize || this.getLotSize(cleanSym));
+    if (cleanSym.endsWith('JPY') && closePrice > 0) {
       realizedPnL = realizedPnL / closePrice;
     }
     realizedPnL = Number(realizedPnL.toFixed(2));
@@ -607,14 +609,9 @@ export class PaperTradingAdapter implements BrokerAdapter {
       if (q && q.bid > 0) {
         pos.currentPrice = pos.side === 'buy' ? q.bid : q.ask;
         const diff = pos.side === 'buy' ? pos.currentPrice - pos.entryPrice : pos.entryPrice - pos.currentPrice;
-        const cleanSym = pos.symbol.toUpperCase().replace(/^[^:]+:/, '').replace(/[^A-Z0-9]/g, '');
-        const isJpy = cleanSym.endsWith('JPY');
-        const isForex =
-          cleanSym.length === 6 &&
-          (cleanSym.endsWith('USD') || cleanSym.endsWith('JPY') || cleanSym.startsWith('EUR') || cleanSym.startsWith('GBP'));
-        const lotSize = isForex ? 100000 : cleanSym === 'XAUUSD' ? 100 : cleanSym === 'USOIL' ? 1000 : 1;
-        let pnl = diff * pos.volume * lotSize;
-        if (isJpy && pos.currentPrice > 0) pnl = pnl / pos.currentPrice;
+        const cleanSym = this.normalizeSymbol(pos.symbol);
+        let pnl = diff * pos.volume * this.getLotSize(cleanSym);
+        if (cleanSym.endsWith('JPY') && pos.currentPrice > 0) pnl = pnl / pos.currentPrice;
         pos.unrealizedPnL = Number(pnl.toFixed(2));
       }
     }
@@ -646,6 +643,23 @@ export class PaperTradingAdapter implements BrokerAdapter {
     };
   }
 
+  private normalizeSymbol(symbol: string): string {
+    return String(symbol || '').toUpperCase().replace(/^[^:]+:/, '').replace(/[^A-Z0-9]/g, '');
+  }
+
+  private getLotSize(cleanSym: string): number {
+    const found = CATALOG_SYMBOLS.find((s) => s.ticker === cleanSym);
+    if (found) return found.lotSize;
+    if (cleanSym === 'XAUUSD' || cleanSym === 'GOLD') return 100;
+    if (cleanSym === 'XAGUSD' || cleanSym === 'SILVER') return 5000;
+    if (cleanSym === 'USOIL' || cleanSym === 'BRENT' || cleanSym === 'WTI') return 1000;
+    if (cleanSym === 'NATGAS') return 10000;
+    const isForex =
+      cleanSym.length === 6 &&
+      /^(EUR|GBP|USD|JPY|CHF|CAD|AUD|NZD){2}$/.test(cleanSym);
+    return isForex ? 100000 : 1;
+  }
+
   private symbolMatches(a: string, b: string): boolean {
     const clean = (s: string) => {
       let str = String(s || '').toUpperCase().trim();
@@ -674,15 +688,9 @@ export class PaperTradingAdapter implements BrokerAdapter {
       if (this.symbolMatches(pos.symbol, sym)) {
         pos.currentPrice = pos.side === 'buy' ? bid : effectiveAsk;
         const diff = pos.side === 'buy' ? pos.currentPrice - pos.entryPrice : pos.entryPrice - pos.currentPrice;
-        const cleanSym = pos.symbol.toUpperCase().replace(/^[^:]+:/, '').replace(/[^A-Z0-9]/g, '');
-        const isJpy = cleanSym.endsWith('JPY');
-        const isForex =
-          cleanSym.length === 6 &&
-          (cleanSym.endsWith('USD') || cleanSym.endsWith('JPY') || cleanSym.startsWith('EUR') || cleanSym.startsWith('GBP'));
-        const lotSize = isForex ? 100000 : cleanSym === 'XAUUSD' ? 100 : cleanSym === 'USOIL' ? 1000 : 1;
-
-        let pnl = diff * pos.volume * lotSize;
-        if (isJpy && pos.currentPrice > 0) {
+        const cleanSym = this.normalizeSymbol(pos.symbol);
+        let pnl = diff * pos.volume * this.getLotSize(cleanSym);
+        if (cleanSym.endsWith('JPY') && pos.currentPrice > 0) {
           pnl = pnl / pos.currentPrice;
         }
         pos.unrealizedPnL = Number(pnl.toFixed(2));

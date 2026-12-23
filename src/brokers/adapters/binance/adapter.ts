@@ -4,7 +4,7 @@
  * Direct integration with Binance cryptocurrency exchange.
  * Supports Binance Spot Testnet, Binance Futures Testnet, and Production Live.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -21,8 +21,6 @@ import type {
   BrokerEnvironment,
 } from '../../types';
 import { BinanceProvider } from '@luxalgo/vela/providers/binance';
-
-const STORAGE_KEY = 'omni-broker-binance';
 
 export class BinanceAdapter implements BrokerAdapter {
   public readonly id = 'binance';
@@ -60,7 +58,7 @@ export class BinanceAdapter implements BrokerAdapter {
         type: 'password',
         required: true,
         placeholder: 'Binance Secret Key',
-        helpText: 'Stored only in local storage on this computer. Never sent over cloud.',
+        helpText: 'Stored locally by the OmniTrading server only — never in browser storage or cloud.',
       },
       {
         name: 'environment',
@@ -98,21 +96,22 @@ export class BinanceAdapter implements BrokerAdapter {
   private activeAccount: BrokerAccount | null = null;
 
   constructor() {
-    this.loadSaved();
+    void this.syncSavedStatus();
   }
 
-  private loadSaved(): void {
+  private async syncSavedStatus(): Promise<void> {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        this.config = JSON.parse(raw);
-        if (this.config.apiKey) {
-          this.connected = true;
-          this.setupActiveAccount();
-        }
+      const res = await fetch('/api/brokers/saved', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const entry = data?.brokers?.binance;
+      if (entry?.configured) {
+        this.config = { environment: entry.environment || 'demo' };
+        this.connected = true;
+        this.setupActiveAccount();
       }
     } catch {
-      /* ignore */
+      /* offline or unauthenticated */
     }
   }
 
@@ -124,11 +123,11 @@ export class BinanceAdapter implements BrokerAdapter {
       handle: `binance-handle-${isFutures ? 'futures' : 'spot'}`,
       brokerId: 'binance',
       accountNumber: isLive ? 'BINANCE-PROD' : 'BINANCE-TESTNET-01',
-      name: `${isLive ? 'Binance Live' : 'Binance Testnet'} (${isFutures ? 'Futures' : 'Spot'})`,
+      name: `${isLive ? 'Binance Live' : 'Binance Testnet'} (${isFutures ? 'Futures' : 'Spot'} Preview)`,
       environment: isLive ? 'live' : 'demo',
       currency: 'USDT',
       balance: isLive ? 5000 : 10000,
-      balanceFormatted: isLive ? '5,000.00 USDT' : '10,000.00 USDT',
+      balanceFormatted: isLive ? 'Sim 5,000.00 USDT' : 'Sim 10,000.00 USDT',
       equity: isLive ? 5000 : 10000,
       tradingEnabled: !isLive,
     };
@@ -136,42 +135,40 @@ export class BinanceAdapter implements BrokerAdapter {
 
   public async connect(credentials: Record<string, any>, env: BrokerEnvironment): Promise<void> {
     if (!credentials.apiKey) throw new Error('Binance API Key is required');
-    this.config = { ...credentials, environment: env || credentials.environment || 'demo' };
+    const nextConfig = { ...credentials, environment: env || credentials.environment || 'demo' };
+    const res = await fetch('/api/brokers/save', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'binance', credentials: nextConfig }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to save Binance credentials (${res.status})`);
+    }
+    this.config = { environment: nextConfig.environment, marketType: nextConfig.marketType };
     this.connected = true;
     this.setupActiveAccount();
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.config));
-      await fetch('/api/brokers/save', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'binance', credentials: this.config }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public async disconnect(): Promise<void> {
+    const res = await fetch('/api/brokers/disconnect', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'binance' }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to disconnect Binance (${res.status})`);
+    }
     this.connected = false;
     this.config = {};
     this.activeAccount = null;
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      await fetch('/api/brokers/disconnect', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'binance' }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public isConnected(): boolean {

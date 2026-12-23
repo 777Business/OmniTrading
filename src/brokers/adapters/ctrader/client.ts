@@ -2,9 +2,8 @@
  * Browser-side cTrader client.
  *
  * The browser never talks to cTrader directly and never receives the app
- * client secret or the cTrader access token. It connects to the local Vela
- * helper's restricted proxy, which performs app/account authentication and
- * forwards only read-only market-data messages.
+ * client secret or the cTrader access token. It connects to the local OmniTrading
+ * server's proxy, which performs app/account authentication and keeps secrets local.
  *
  * Protocol: JSON frames `{ clientMsgId, payloadType, payload }` over
  * `ws://127.0.0.1:<port>/ctrader?account=<opaque handle>`.
@@ -273,7 +272,7 @@ export class CtClient {
       orderType: 1, // MARKET
       tradeSide: options.tradeSide === 'buy' ? 1 : 2,
       volume: options.volume,
-      comment: options.comment || 'Vela Quick Trade',
+      comment: options.comment || 'OmniTrading',
     };
     if (options.stopLoss && options.stopLoss > 0) {
       payload.stopLoss = options.stopLoss;
@@ -286,6 +285,21 @@ export class CtClient {
 
   async getTrader(accountId = 0): Promise<Record<string, unknown>> {
     return this.request(2121, { ctidTraderAccountId: accountId });
+  }
+
+  async amendPositionSLTP(options: {
+    accountId?: number;
+    positionId: number;
+    stopLoss?: number;
+    takeProfit?: number;
+  }): Promise<Record<string, unknown>> {
+    const payload: Record<string, unknown> = {
+      ctidTraderAccountId: options.accountId ?? 0,
+      positionId: options.positionId,
+    };
+    if (options.stopLoss !== undefined) payload.stopLoss = options.stopLoss;
+    if (options.takeProfit !== undefined) payload.takeProfit = options.takeProfit;
+    return this.request(2110, payload);
   }
 
   async getPositions(accountId = 0): Promise<Record<string, unknown>> {

@@ -4,7 +4,7 @@
  * Provides a persistent docked bottom panel for managing live positions,
  * viewing real-time PnL, 1-click break-even & close actions, and order history.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -750,7 +750,7 @@ export class TradingPanel {
     const modal = document.createElement('div');
     modal.id = 'omni-edit-pos-modal';
     modal.className = 'ct-overlay';
-    modal.style.zIndex = '999999';
+    modal.style.zIndex = '1000';
 
     modal.innerHTML = `
       <div class="ct-card" style="max-width: 400px; padding: 22px; background: var(--vela-surface-elev, #1a1d24); border: 1px solid var(--vela-border, #263039); border-radius: 12px; box-shadow: 0 25px 60px rgba(0,0,0,0.85); font-family: system-ui, sans-serif;">
@@ -801,7 +801,7 @@ export class TradingPanel {
         closeModal();
         this.refresh();
       } catch (err: any) {
-        alert('Failed to update position: ' + err.message);
+        this.toast(`Failed to update position: ${err?.message || String(err)}`);
       }
     });
   }

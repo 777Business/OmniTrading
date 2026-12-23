@@ -370,9 +370,9 @@ for (const file of files) {
             } else {
               const name = prompt("Enter a name for this chart template (e.g. Clean View):");
               if (name && name.trim()) {
-                const list = JSON.parse(localStorage.getItem("omni-chart-templates") || "[]");
+                const list = JSON.parse(localStorage.getItem("omni-chart-templates-v2") || "[]");
                 list.push({ name: name.trim(), config: this.config });
-                localStorage.setItem("omni-chart-templates", JSON.stringify(list));
+                localStorage.setItem("omni-chart-templates-v2", JSON.stringify(list));
                 renderTplMenu();
               }
             }
@@ -385,7 +385,7 @@ for (const file of files) {
           tplMenu.appendChild(sep);
 
           // Saved templates
-          const savedTemplates = window.__getChartTemplates ? window.__getChartTemplates() : (JSON.parse(localStorage.getItem("omni-chart-templates") || "[]"));
+          const savedTemplates = window.__getChartTemplates ? window.__getChartTemplates() : (JSON.parse(localStorage.getItem("omni-chart-templates-v2") || "[]"));
           if (savedTemplates.length === 0) {
             const noTpl = document.createElement("div");
             noTpl.style.cssText = "padding:6px 12px;color:var(--vela-fg-muted, #94a3b8);font-size:12px;font-style:italic;";
@@ -423,8 +423,8 @@ for (const file of files) {
                 if (tpl.config) {
                   this.emit?.(tpl.config);
                   this.refresh?.(tpl.config);
-                  if (typeof window !== "undefined" && typeof window.__velaAutoSave === "function") {
-                    window.__velaAutoSave();
+                  if (typeof window !== "undefined" && typeof window.__omniAutoSave === "function") {
+                    window.__omniAutoSave();
                   }
                 }
               };
@@ -473,8 +473,8 @@ for (const file of files) {
         okBtn.className = "vela-sd-btn";
         okBtn.style.cssText = "background:var(--vela-accent, #22d3a5);color:#0f172a;font-weight:600;border:none;";
         okBtn.onclick = () => {
-          if (typeof window !== "undefined" && typeof window.__velaAutoSave === "function") {
-            window.__velaAutoSave();
+          if (typeof window !== "undefined" && typeof window.__omniAutoSave === "function") {
+            window.__omniAutoSave();
           }
           this.close();
         };
@@ -605,8 +605,8 @@ for (const file of files) {
                   this.open(this.row);
                   snap && (this.snapshot = snap);
                   pSnap && (this.propSnapshot = pSnap);
-                  if (typeof window !== "undefined" && typeof window.__velaAutoSave === "function") {
-                    window.__velaAutoSave();
+                  if (typeof window !== "undefined" && typeof window.__omniAutoSave === "function") {
+                    window.__omniAutoSave();
                   }
                 }
               };
@@ -638,8 +638,8 @@ for (const file of files) {
         rightBox.style.cssText = "display:flex;align-items:center;gap:8px;";
         const cancelBtn = this.dialogButton(this.t(` + textVar + `.cancel), false, () => this.revertAndClose());
         const okBtn = this.dialogButton(this.t(` + textVar + `.ok), true, () => {
-          if (typeof window !== "undefined" && typeof window.__velaAutoSave === "function") {
-            window.__velaAutoSave();
+          if (typeof window !== "undefined" && typeof window.__omniAutoSave === "function") {
+            window.__omniAutoSave();
           }
           this.close();
         });
@@ -1014,9 +1014,9 @@ for (const file of files) {
       const buySellRow = this.boolRow("Buy/sell buttons", trSettings.buySellButtons ?? true, (v) => {
         trSettings.buySellButtons = v;
         saveTr();
-        if (window.__velaQuickTrade) {
-          if (v) window.__velaQuickTrade.show?.();
-          else window.__velaQuickTrade.hide?.();
+        if (window.__omniQuickTrade) {
+          if (v) window.__omniQuickTrade.show?.();
+          else window.__omniQuickTrade.hide?.();
         }
       });
       body.append(buySellRow);
@@ -1026,8 +1026,8 @@ for (const file of files) {
       const oneClickRow = this.boolRow("One-click trading", trSettings.oneClickTrading ?? true, (v) => {
         trSettings.oneClickTrading = v;
         saveTr();
-        if (window.__velaQuickTrade) {
-          window.__velaQuickTrade.setInstantExecution?.(v);
+        if (window.__omniQuickTrade) {
+          window.__omniQuickTrade.setInstantExecution?.(v);
         }
       }, this.hint("Instantly place orders without a confirmation prompt"));
       body.append(oneClickRow);

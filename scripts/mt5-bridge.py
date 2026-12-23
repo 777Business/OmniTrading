@@ -11,11 +11,13 @@ Requirements:
 Usage:
     python scripts/mt5-bridge.py [--port 8000]
 
-Copyright (c) 2026 777Business
+Copyright (c) 2026 Vassity
 Licensed under the MIT License.
 """
 
+import os
 import sys
+import hmac
 import json
 import argparse
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -27,14 +29,56 @@ try:
 except ImportError:
     MT5_AVAILABLE = False
 
+BRIDGE_TOKEN = os.environ.get('OMNI_MT5_TOKEN', '').strip()
+ALLOWED_HOSTS = {'127.0.0.1', 'localhost', '::1'}
+
 
 class MT5BridgeHandler(BaseHTTPRequestHandler):
+    def is_valid_host(self):
+        host = (self.headers.get('Host') or '').strip().lower()
+        if host.startswith('['):
+            hostname = host[1:host.find(']')] if ']' in host else ''
+        else:
+            hostname = host.split(':')[0]
+        return hostname in ALLOWED_HOSTS
+
+    def is_allowed_origin(self, origin):
+        if not origin:
+            return True
+        try:
+            parsed = urlparse(origin)
+            return parsed.hostname in ALLOWED_HOSTS and parsed.scheme in ('http', 'https')
+        except Exception:
+            return False
+
     def send_cors_headers(self):
-        self.send_header('Access-Control-Allow-Origin', '*')
+        origin = self.headers.get('Origin') or ''
+        if origin and self.is_allowed_origin(origin):
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Omni-Session')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Omni-Session, X-Omni-Bridge-Token')
+
+    def check_security(self, require_token=False):
+        if not self.is_valid_host():
+            self.send_json(403, {'error': 'Forbidden: Invalid Host header'})
+            return False
+        origin = self.headers.get('Origin') or ''
+        if origin and not self.is_allowed_origin(origin):
+            self.send_json(403, {'error': 'Forbidden: Cross-origin request rejected'})
+            return False
+        if require_token and BRIDGE_TOKEN:
+            provided = self.headers.get('X-Omni-Bridge-Token') or ''
+            if not hmac.compare_digest(provided, BRIDGE_TOKEN):
+                self.send_json(401, {'error': 'Unauthorized: Invalid X-Omni-Bridge-Token'})
+                return False
+        return True
 
     def do_OPTIONS(self):
+        if not self.is_valid_host() or not self.is_allowed_origin(self.headers.get('Origin') or ''):
+            self.send_response(403)
+            self.end_headers()
+            return
         self.send_response(200)
         self.send_cors_headers()
         self.end_headers()
@@ -44,11 +88,14 @@ class MT5BridgeHandler(BaseHTTPRequestHandler):
         self.send_response(status_code)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(payload)))
+        self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_cors_headers()
         self.end_headers()
         self.wfile.write(payload)
 
     def do_GET(self):
+        if not self.check_security(require_token=False):
+            return
         parsed = urlparse(self.path)
         path = parsed.path
         query = parse_qs(parsed.query)
@@ -98,6 +145,8 @@ class MT5BridgeHandler(BaseHTTPRequestHandler):
         self.send_json(404, {'error': 'Endpoint not found'})
 
     def do_POST(self):
+        if not self.check_security(require_token=True):
+            return
         parsed = urlparse(self.path)
         path = parsed.path
 
@@ -134,7 +183,7 @@ class MT5BridgeHandler(BaseHTTPRequestHandler):
                 'type': order_type,
                 'price': price,
                 'deviation': 20,
-                'magic': 777000,
+                'magic': 202601,
                 'comment': 'OmniTrading execution',
                 'type_time': mt5.ORDER_TIME_GTC,
                 'type_filling': mt5.ORDER_FILLING_IOC,

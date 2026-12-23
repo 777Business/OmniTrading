@@ -3,7 +3,7 @@
  *
  * Stores user preferences (default symbol, active broker) locally on device.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

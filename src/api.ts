@@ -3,7 +3,7 @@
  *
  * Provides typed methods for interacting with the local OmniTrading server.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

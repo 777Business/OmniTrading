@@ -8,7 +8,7 @@
  * 4. Server `DEFAULT_CTRADER_HOSTS` variable reference resolution.
  * 5. Trading panel refresh throttling behavior.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -108,11 +108,27 @@ describe('Performance & Stability Verification Suite', () => {
     assert.equal(getItemCount, 1, 'localStorage.getItem was called only once for 100 price ticks');
   });
 
-  test('3. Server POST /api/indicators creates custom indicator and sanitizes filenames', async () => {
+  test('3. Server POST /api/indicators enforces CSRF and sanitizes filenames', async () => {
+    // 3.0 Missing session token must be rejected with 403
+    const unauthRes = await fetch(`http://127.0.0.1:${TEST_PORT}/api/indicators`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Blocked', code: 'plot(close)' }),
+    });
+    assert.equal(unauthRes.status, 403, 'POST /api/indicators must require CSRF session token');
+
+    // Fetch valid session token
+    const sessRes = await fetch(`http://127.0.0.1:${TEST_PORT}/api/session`);
+    const { sessionToken } = await sessRes.json();
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      'x-omni-session': sessionToken,
+    };
+
     // 3a. Valid script save
     const res = await fetch(`http://127.0.0.1:${TEST_PORT}/api/indicators`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         name: 'Test Perf Indicator',
         code: '//@version=5\nindicator("Test Perf", overlay=true)\nplot(close)',
@@ -135,7 +151,7 @@ describe('Performance & Stability Verification Suite', () => {
     // 3b. Empty code rejected
     const badRes = await fetch(`http://127.0.0.1:${TEST_PORT}/api/indicators`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({ name: 'Empty', code: '' }),
     });
     assert.equal(badRes.status, 400);
@@ -143,7 +159,7 @@ describe('Performance & Stability Verification Suite', () => {
     // 3c. Path traversal filename is safely sanitized to basename
     const travRes = await fetch(`http://127.0.0.1:${TEST_PORT}/api/indicators`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         name: 'Traversal Test',
         code: 'plot(close)',

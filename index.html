@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
@@ -44,6 +44,97 @@
       #chart {
         width: 100%;
         height: 100%;
+      }
+
+      /* ---- Shared Animations ---- */
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes omni-fade-in {
+        from { opacity: 0; transform: scale(0.98); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      @keyframes vela-fade-in {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes velaFadeIn {
+        from { opacity: 0; transform: scale(0.98); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      @keyframes omni-spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      @keyframes omni-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 165, 0.35); }
+        50% { box-shadow: 0 0 0 5px rgba(34, 211, 165, 0); }
+      }
+
+      /* ---- Light Theme Overrides for Floating Controls, Popovers & Topbar ---- */
+      [data-theme="light"] .vela-cell-corner-controls,
+      [data-theme="light"] .omni-quick-trade-widget {
+        background: rgba(255, 255, 255, 0.78);
+        border-color: rgba(15, 23, 42, 0.14);
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+      }
+      [data-theme="light"] .vela-cell-corner-controls:hover,
+      [data-theme="light"] .omni-quick-trade-widget:hover {
+        background: rgba(255, 255, 255, 0.96);
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+      }
+      [data-theme="light"] .vela-corner-btn {
+        color: #334155;
+      }
+      [data-theme="light"] .vela-corner-btn:hover {
+        background: rgba(15, 23, 42, 0.08);
+        color: #0f172a;
+      }
+      [data-theme="light"] .omni-color-popover,
+      [data-theme="light"] .tv-quick-tf-modal,
+      [data-theme="light"] .omni-alert-popup {
+        background: #ffffff;
+        border-color: #cbd5e1;
+        color: #0f172a;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      }
+      [data-theme="light"] .omni-color-item {
+        color: #334155;
+      }
+      [data-theme="light"] .omni-color-item:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+      }
+      [data-theme="light"] .tv-quick-tf-input {
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      [data-theme="light"] .omni-qt-qty-wrap {
+        background: #f1f5f9;
+        border-color: rgba(15, 23, 42, 0.12);
+      }
+      [data-theme="light"] .omni-qt-qty-input,
+      [data-theme="light"] .omni-qt-stepper,
+      [data-theme="light"] .omni-qt-instant-toggle {
+        color: #0f172a;
+      }
+      [data-theme="light"] .omni-alert-desc,
+      [data-theme="light"] .omni-alert-sym {
+        color: #0f172a;
+      }
+      [data-theme="light"] .omni-alert-toast {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: #22d3a5;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+      }
+      [data-theme="light"] .omni-killswitch-btn,
+      [data-theme="light"] .omni-broker-chip,
+      [data-theme="light"] .vela-topbar-spread-chip {
+        background: rgba(15, 23, 42, 0.04) !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
       }
 
       /* ---- Cell Corner Controls Bar & Close Button ---- */
@@ -1040,7 +1131,7 @@
       :root {
         --vela-z-dialog: 1000 !important;
         --vela-z-menu: 1100 !important;
-        --vela-z-popover: 6000 !important;
+        --vela-z-popover: 1200 !important;
       }
       .vela-dialog,
       .vela-dialog-backdrop,
@@ -1195,6 +1286,7 @@
         font-weight: 700;
         text-align: center;
         outline: none;
+        appearance: textfield;
         -moz-appearance: textfield;
         padding: 0;
         line-height: 1;
@@ -1397,13 +1489,13 @@
         }
 
         /* Broker Modal: stack sidebar above detail on phone screens */
-        #omni-broker-modal .ct-card > div[style*="display: flex; flex: 1"] {
+        #omni-broker-modal .omni-broker-body {
           flex-direction: column !important;
           min-height: auto !important;
           overflow-y: auto !important;
         }
 
-        #omni-broker-modal .ct-card > div > div[style*="width: 260px"] {
+        #omni-broker-modal .omni-broker-sidebar {
           width: 100% !important;
           max-height: 160px !important;
           border-right: none !important;
@@ -1419,7 +1511,7 @@
         }
 
         /* Quick Trade compact mobile scaling */
-        .omni-quick-trade {
+        .omni-quick-trade-widget {
           max-width: 92vw !important;
           transform: scale(0.92);
           transform-origin: top left;
@@ -1430,6 +1522,6 @@
   <body>
     <div id="app"></div>
     <script src="./dist/pine-engine.js" onerror="void 0"></script>
-    <script src="./dist/app.js?v=0.1.3"></script>
+    <script src="./dist/app.js?v=0.1.0"></script>
   </body>
 </html>

@@ -160,7 +160,7 @@ export function getSavedThemeId(): string {
 export function getSavedThemePreset(): ChartThemePreset {
   const id = getSavedThemeId();
   const all = getAllThemes();
-  return all.find((t) => t.id === id) || BUILTIN_THEMES[0];
+  return all.find((t) => t.id === id) || all.find((t) => t.id === 'obsidian') || BUILTIN_THEMES[0];
 }
 
 /**
@@ -188,28 +188,36 @@ export function registerAllThemes(): void {
   });
 }
 
+function escapeHtml(text: string): string {
+  return String(text ?? '').replace(/[&<>"']/g, (c) => {
+    switch (c) {
+      case '&': return '&amp;';
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '"': return '&quot;';
+      default: return '&#39;';
+    }
+  });
+}
+
 export function applyTheme(workspace: VelaWorkspace, themeId: string): void {
   const all = getAllThemes();
-  const preset = all.find((t) => t.id === themeId) || BUILTIN_THEMES[0];
+  const preset = all.find((t) => t.id === themeId) || all.find((t) => t.id === 'obsidian') || BUILTIN_THEMES[0];
   try {
     workspace.setTheme(preset);
     localStorage.setItem(THEME_STORAGE_KEY, preset.id);
 
-    // Apply background and text style to root document
+    const isLight = isThemeLight(preset);
     document.documentElement.style.setProperty('--ct-bg', preset.background);
+    document.documentElement.style.setProperty('--ct-panel', isLight ? '#f8fafc' : '#12161c');
     document.documentElement.style.setProperty('--ct-text', preset.textColor);
+    document.documentElement.style.setProperty('--ct-muted', isLight ? '#64748b' : '#8b98a5');
     document.documentElement.style.setProperty('--ct-border', preset.borderColor);
 
-    // If light theme, adjust light/dark class
-    const isLight = isThemeLight(preset);
-    if (isLight) {
-      document.documentElement.setAttribute('data-theme', 'light');
-    } else {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    }
+    document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
 
-    if (typeof (window as any).__velaAutoSave === 'function') {
-      (window as any).__velaAutoSave();
+    if (typeof (window as any).__omniAutoSave === 'function') {
+      (window as any).__omniAutoSave();
     }
   } catch (err) {
     console.error('[vela] Failed to set theme', err);
@@ -229,7 +237,19 @@ export function openThemeSettingsModal(
 
   const modal = document.createElement('div');
   modal.id = 'vela-theme-picker-modal';
-  modal.className = 'ct-overlay';
+  modal.className = 'ct-overlay omni-modal';
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') close();
+  };
+  const close = () => {
+    window.removeEventListener('keydown', onKey);
+    modal.remove();
+  };
+  window.addEventListener('keydown', onKey);
+  modal.addEventListener('mousedown', (e) => {
+    if (e.target === modal) close();
+  });
 
   const renderContent = () => {
     const all = getAllThemes();
@@ -238,7 +258,7 @@ export function openThemeSettingsModal(
     modal.innerHTML = `
       <div class="ct-card" style="max-width: 500px;">
         <header class="ct-head">
-          <div class="ct-mark" style="background: linear-gradient(135deg, #0284c7, #8b5cf6);">🎨</div>
+          <div class="ct-mark" style="background: linear-gradient(135deg, #22d3a5, #4f8bff);">🎨</div>
           <div>
             <h1>Chart Color Themes</h1>
             <p>Pick a pre-configured theme or build your own custom color scheme.</p>
@@ -249,52 +269,53 @@ export function openThemeSettingsModal(
           ${all
             .map((t) => {
               const isActive = t.id === activeId;
-              const isLight = t.background.toLowerCase() === '#ffffff' || t.background.toLowerCase() === '#f8fafc';
+              const safeId = escapeHtml(t.id);
+              const safeName = escapeHtml(t.name);
               return `
-              <div class="theme-choice-card" data-id="${t.id}" style="
+              <div class="theme-choice-card" data-id="${safeId}" style="
                 display:flex; align-items:center; justify-content:space-between;
                 padding: 10px 14px; border-radius: 8px; cursor: pointer;
-                background: ${isActive ? 'rgba(56, 189, 248, 0.12)' : 'rgba(30, 41, 59, 0.35)'};
-                border: 1px solid ${isActive ? '#38bdf8' : 'rgba(148, 163, 184, 0.15)'};
+                background: ${isActive ? 'rgba(34, 211, 165, 0.12)' : 'var(--vela-surface-sunken, var(--ct-bg))'};
+                border: 1px solid ${isActive ? 'var(--vela-accent, #22d3a5)' : 'var(--vela-border, var(--ct-border))'};
                 transition: all 0.15s ease;
               ">
                 <div style="display:flex; align-items:center; gap:12px;">
-                  <!-- Swatch Preview -->
                   <div style="
                     width: 32px; height: 32px; border-radius: 6px;
-                    background: ${t.background};
-                    border: 1px solid ${t.borderColor};
+                    background: ${escapeHtml(t.background)};
+                    border: 1px solid ${escapeHtml(t.borderColor)};
                     display:flex; align-items:center; justify-content:center;
                     gap: 3px; overflow:hidden;
                   ">
-                    <span style="width:4px; height:18px; background:${t.upColor}; border-radius:1px;"></span>
-                    <span style="width:4px; height:14px; background:${t.downColor}; border-radius:1px;"></span>
+                    <span style="width:4px; height:18px; background:${escapeHtml(t.upColor)}; border-radius:1px;"></span>
+                    <span style="width:4px; height:14px; background:${escapeHtml(t.downColor)}; border-radius:1px;"></span>
                   </div>
 
                   <div>
-                    <div style="font-weight: 600; font-size: 13px; color: ${isLight && !isActive ? '#cbd5e1' : '#f1f5f9'};">
-                      ${t.name} ${isActive ? '<span style="color:#38bdf8; font-size:11px; margin-left:6px;">✓ Active</span>' : ''}
+                    <div style="font-weight: 600; font-size: 13px; color: var(--vela-fg-bright, var(--ct-text));">
+                      ${safeName} ${isActive ? '<span style="color:var(--vela-accent, #22d3a5); font-size:11px; margin-left:6px;">✓ Active</span>' : ''}
                     </div>
-                    <div style="font-size: 11px; color: #94a3b8; display:flex; gap:8px; margin-top:2px;">
-                      <span>Bg: ${t.background}</span>
-                      <span>• Bull: <span style="color:${t.upColor}">■</span></span>
-                      <span>• Bear: <span style="color:${t.downColor}">■</span></span>
+                    <div style="font-size: 11px; color: var(--vela-fg-muted, var(--ct-muted)); display:flex; gap:8px; margin-top:2px;">
+                      <span>Bg: ${escapeHtml(t.background)}</span>
+                      <span>• Bull: <span style="color:${escapeHtml(t.upColor)}">■</span></span>
+                      <span>• Bear: <span style="color:${escapeHtml(t.downColor)}">■</span></span>
                     </div>
                   </div>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:8px;">
-                  <button type="button" class="ct-btn ct-btn-sm" data-select="${t.id}" style="
+                  <button type="button" class="ct-btn ct-btn-sm" data-select="${safeId}" style="
                     font-size: 11px; padding: 4px 10px;
-                    background: ${isActive ? '#38bdf8' : 'rgba(255, 255, 255, 0.08)'};
-                    color: ${isActive ? '#0b0e11' : '#f1f5f9'};
+                    background: ${isActive ? 'var(--vela-accent, #22d3a5)' : 'var(--vela-surface, var(--ct-panel))'};
+                    color: ${isActive ? '#0b0e11' : 'var(--vela-fg, var(--ct-text))'};
+                    border: 1px solid var(--vela-border, var(--ct-border));
                     font-weight: 600;
                   ">
                     ${isActive ? 'Applied' : 'Apply'}
                   </button>
                   ${
                     t.isCustom
-                      ? `<button type="button" class="ct-btn-del" data-del="${t.id}" title="Delete custom theme" style="
+                      ? `<button type="button" class="ct-btn-del" data-del="${safeId}" title="Delete custom theme" style="
                           background: transparent; border:none; color: #ef4444; cursor: pointer; padding: 4px 6px; font-size: 13px;
                         ">✕</button>`
                       : ''
@@ -306,8 +327,8 @@ export function openThemeSettingsModal(
             .join('')}
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 16px; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 14px;">
-          <button type="button" class="ct-btn ct-btn-ghost" data-action="custom" style="color: #38bdf8; font-weight: 500;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 16px; border-top: 1px solid var(--vela-border, var(--ct-border)); padding-top: 14px;">
+          <button type="button" class="ct-btn ct-btn-ghost" data-action="custom" style="color: var(--vela-accent, #22d3a5); font-weight: 500;">
             + Create Custom Theme...
           </button>
           <button type="button" class="ct-btn ct-btn-ghost" data-action="close">Close</button>
@@ -347,15 +368,13 @@ export function openThemeSettingsModal(
     });
 
     modal.querySelector('[data-action="custom"]')?.addEventListener('click', () => {
-      modal.remove();
+      close();
       openCustomThemeModal(workspace, (newTheme) => {
         if (onApplied) onApplied(newTheme);
       });
     });
 
-    modal.querySelector('[data-action="close"]')?.addEventListener('click', () => {
-      modal.remove();
-    });
+    modal.querySelector('[data-action="close"]')?.addEventListener('click', close);
   };
 
   renderContent();

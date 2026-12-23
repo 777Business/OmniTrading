@@ -725,7 +725,7 @@ export function openFootprintSettingsModal(): void {
   backdrop.style.cssText = `
     position: fixed;
     inset: 0;
-    z-index: 100000;
+    z-index: 1000;
     background: rgba(0, 0, 0, 0.75);
     backdrop-filter: blur(5px);
     display: flex;

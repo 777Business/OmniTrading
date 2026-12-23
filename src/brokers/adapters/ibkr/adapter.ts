@@ -5,7 +5,7 @@
  * or TWS / IB Gateway. Supports multi-asset trading across Stocks,
  * Forex, Futures, and Options in 150+ global markets.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -22,8 +22,6 @@ import type {
   BrokerEnvironment,
 } from '../../types';
 import { UniversalMarketDataProvider } from '../paper/universalProvider';
-
-const STORAGE_KEY = 'omni-broker-ibkr';
 
 export class IBKRAdapter implements BrokerAdapter {
   public readonly id = 'ibkr';
@@ -100,21 +98,22 @@ export class IBKRAdapter implements BrokerAdapter {
 
   constructor() {
     this.dataProvider = new UniversalMarketDataProvider();
-    this.loadSaved();
+    void this.syncSavedStatus();
   }
 
-  private loadSaved(): void {
+  private async syncSavedStatus(): Promise<void> {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        this.config = JSON.parse(raw);
-        if (this.config.accountId) {
-          this.connected = true;
-          this.setupActiveAccount();
-        }
+      const res = await fetch('/api/brokers/saved', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const entry = data?.brokers?.ibkr;
+      if (entry?.configured) {
+        this.config = { accountId: entry.accountNumber || 'Saved', environment: entry.environment || 'paper' };
+        this.connected = true;
+        this.setupActiveAccount();
       }
     } catch {
-      /* ignore */
+      /* offline or unauthenticated */
     }
   }
 
@@ -124,12 +123,12 @@ export class IBKRAdapter implements BrokerAdapter {
       id: `ibkr-${this.config.accountId || 'primary'}`,
       handle: `ibkr-handle-${this.config.accountId || 'primary'}`,
       brokerId: 'ibkr',
-      accountNumber: this.config.accountId || (isLive ? 'U7771234' : 'DU7771234'),
-      name: isLive ? 'IBKR Live Trading' : 'IBKR Paper Simulation',
+      accountNumber: this.config.accountId || (isLive ? 'U0000000' : 'DU0000000'),
+      name: isLive ? 'IBKR Live (Simulated Preview)' : 'IBKR Paper (Simulated Preview)',
       environment: isLive ? 'live' : 'paper',
       currency: 'USD',
       balance: isLive ? 25000 : 1000000,
-      balanceFormatted: isLive ? '$25,000.00' : '$1,000,000.00',
+      balanceFormatted: isLive ? 'Sim $25,000.00' : 'Sim $1,000,000.00',
       equity: isLive ? 25000 : 1000000,
       tradingEnabled: !isLive,
     };
@@ -137,43 +136,40 @@ export class IBKRAdapter implements BrokerAdapter {
 
   public async connect(credentials: Record<string, any>, env: BrokerEnvironment): Promise<void> {
     if (!credentials.accountId) throw new Error('IBKR Account ID is required');
-    this.config = { ...credentials, environment: env || credentials.environment || 'paper' };
+    const nextConfig = { ...credentials, environment: env || credentials.environment || 'paper' };
+    const res = await fetch('/api/brokers/save', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'ibkr', credentials: nextConfig }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to save IBKR configuration (${res.status})`);
+    }
+    this.config = { accountId: nextConfig.accountId, environment: nextConfig.environment };
     this.connected = true;
     this.setupActiveAccount();
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.config));
-      // Save on server gateway
-      await fetch('/api/brokers/save', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'ibkr', credentials: this.config }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public async disconnect(): Promise<void> {
+    const res = await fetch('/api/brokers/disconnect', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'ibkr' }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to disconnect IBKR (${res.status})`);
+    }
     this.connected = false;
     this.config = {};
     this.activeAccount = null;
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      await fetch('/api/brokers/disconnect', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'ibkr' }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public isConnected(): boolean {

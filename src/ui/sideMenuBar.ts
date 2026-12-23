@@ -5,7 +5,7 @@
  * left-hand side toolbar rail, rendering them as clean native icons that
  * perfectly match Vela's theme, colors, sizing, fonts, and hover ergonomics.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -20,56 +20,55 @@ export interface SideMenuAction {
 }
 
 export class SideMenuBar {
-  private getWorkspace: () => VelaWorkspace | null;
-  private onToast: (msg: string) => void;
   private actions: SideMenuAction[] = [];
   private attachedContainer: HTMLElement | null = null;
   private observer: MutationObserver | null = null;
+  private panelListener: () => void;
 
   constructor(
-    getWorkspace: () => VelaWorkspace | null,
-    onToast: (msg: string) => void,
+    _getWorkspace: () => VelaWorkspace | null,
+    _onToast: (msg: string) => void,
     actions: SideMenuAction[]
   ) {
-    this.getWorkspace = getWorkspace;
-    this.onToast = onToast;
     this.actions = actions;
+    this.panelListener = () => this.updateActiveStates();
 
+    if (typeof window !== 'undefined') {
+      window.addEventListener('omni:panel-state-changed', this.panelListener);
+    }
     this.initObserver();
   }
 
   private initObserver(): void {
     if (typeof window === 'undefined') return;
 
-    // Observe document for .vela-dtb mounting
     const findAndMount = () => {
       const dtb = document.querySelector('.vela-dtb') as HTMLElement | null;
       if (dtb && dtb !== this.attachedContainer) {
         this.mount(dtb);
+        // Stop watching the whole document body once mounted
+        this.observer?.disconnect();
+        this.observer = null;
       }
     };
 
-    this.observer = new MutationObserver(() => {
-      findAndMount();
-    });
-
-    this.observer.observe(document.body, { childList: true, subtree: true });
-
-    // Initial check
-    setTimeout(findAndMount, 300);
-    setTimeout(findAndMount, 1000);
+    findAndMount();
+    if (!this.attachedContainer) {
+      this.observer = new MutationObserver(() => findAndMount());
+      this.observer.observe(document.body, { childList: true, subtree: true });
+      setTimeout(findAndMount, 300);
+      setTimeout(findAndMount, 1000);
+    }
   }
 
   public mount(dtb: HTMLElement): void {
     if (!dtb) return;
 
-    // Clean up previous injection if any
     const existing = dtb.querySelector('.omni-side-actions-group');
     if (existing) existing.remove();
 
     this.attachedContainer = dtb;
 
-    // Separator line exactly matching Vela drawing toolbar dividers
     const group = document.createElement('div');
     group.className = 'omni-side-actions-group';
     group.style.cssText = `
@@ -92,7 +91,6 @@ export class SideMenuBar {
     `;
     group.appendChild(sep);
 
-    // Create action buttons
     for (const act of this.actions) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -132,12 +130,16 @@ export class SideMenuBar {
       const actId = btn.dataset.actionId;
       const act = this.actions.find((a) => a.id === actId);
       if (act && act.isActive) {
-        const active = act.isActive();
-        btn.dataset.active = active ? '1' : '';
-        const hit = btn.querySelector('.vela-dtb-hit') as HTMLElement | null;
-        if (hit) {
-          hit.style.background = active ? 'var(--vela-hover, rgba(255, 255, 255, 0.12))' : '';
-          hit.style.color = active ? 'var(--vela-fg-bright, #f8fafc)' : '';
+        try {
+          const active = Boolean(act.isActive());
+          btn.dataset.active = active ? '1' : '';
+          const hit = btn.querySelector('.vela-dtb-hit') as HTMLElement | null;
+          if (hit) {
+            hit.style.background = active ? 'var(--vela-hover, rgba(255, 255, 255, 0.12))' : '';
+            hit.style.color = active ? 'var(--vela-fg-bright, #f8fafc)' : '';
+          }
+        } catch {
+          /* ignore inactive widget query errors */
         }
       }
     });
@@ -151,6 +153,9 @@ export class SideMenuBar {
   public destroy(): void {
     this.observer?.disconnect();
     this.observer = null;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('omni:panel-state-changed', this.panelListener);
+    }
     this.attachedContainer?.querySelector('.omni-side-actions-group')?.remove();
     this.attachedContainer = null;
   }

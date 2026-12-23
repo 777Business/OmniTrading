@@ -4,7 +4,7 @@
  * Demonstrates an API Key / Secret credential schema for crypto spot exchanges.
  * Provided for developer reference only; not functional for trading.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

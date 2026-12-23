@@ -5,7 +5,7 @@
  * Enforces broker neutrality: Paper Trading is the default zero-config entry point,
  * and all external brokers are presented alphabetically with no favoritism.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -81,6 +81,9 @@ export class BrokerRegistry {
     if (!this.adapters.has(id)) {
       throw new Error(`Broker adapter '${id}' is not registered.`);
     }
+    if (this.activeAdapterId !== id) {
+      this.activeAccount = null;
+    }
     this.activeAdapterId = id;
     this.savePreferences();
     this.notify();
@@ -88,7 +91,39 @@ export class BrokerRegistry {
 
   public getActiveAccount(): BrokerAccount | null {
     const adapter = this.getActiveAdapter();
-    return this.activeAccount || adapter.getActiveAccount();
+    if (this.activeAccount && this.activeAccount.brokerId === adapter.id) {
+      return this.activeAccount;
+    }
+    this.activeAccount = null;
+    return adapter.getActiveAccount();
+  }
+
+  public async restoreSavedConnection(): Promise<void> {
+    const prefs = this.loadPreferences();
+    const adapter = this.getActiveAdapter();
+    if (prefs.activeAccountId && adapter.id !== 'paper') {
+      try {
+        const accounts = await adapter.getAccounts();
+        const found = accounts.find((a) => a.id === prefs.activeAccountId || a.handle === prefs.activeAccountId);
+        if (found) {
+          this.activeAccount = await adapter.selectAccount(found.id);
+          this.notify();
+          return;
+        }
+      } catch {
+        /* fallback cleanly to paper trading if saved session is unavailable */
+      }
+      this.activeAdapterId = 'paper';
+      this.activeAccount = null;
+      this.savePreferences();
+      this.notify();
+    } else if (prefs.activeAccountId && adapter.id === 'paper') {
+      try {
+        this.activeAccount = await adapter.selectAccount(prefs.activeAccountId);
+      } catch {
+        this.activeAccount = adapter.getActiveAccount();
+      }
+    }
   }
 
   public setActiveAccount(account: BrokerAccount | null): void {

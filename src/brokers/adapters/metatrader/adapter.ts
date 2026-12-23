@@ -4,7 +4,7 @@
  * Connects to MetaTrader 5 brokers and prop firms (FTMO, IC Markets,
  * Pepperstone, FundedNext, etc.) via local MT5 Gateway or MetaApi bridge.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -21,8 +21,6 @@ import type {
   BrokerEnvironment,
 } from '../../types';
 import { UniversalMarketDataProvider } from '../paper/universalProvider';
-
-const STORAGE_KEY = 'omni-broker-mt5';
 
 export class MetaTrader5Adapter implements BrokerAdapter {
   public readonly id = 'metatrader5';
@@ -68,7 +66,7 @@ export class MetaTrader5Adapter implements BrokerAdapter {
         type: 'password',
         required: true,
         placeholder: 'MT5 password or Gateway Token',
-        helpText: 'Stored only in local storage on this machine.',
+        helpText: 'Stored locally by the OmniTrading server only — never in browser storage.',
       },
       {
         name: 'gatewayPort',
@@ -105,21 +103,22 @@ export class MetaTrader5Adapter implements BrokerAdapter {
 
   constructor() {
     this.dataProvider = new UniversalMarketDataProvider();
-    this.loadSaved();
+    void this.syncSavedStatus();
   }
 
-  private loadSaved(): void {
+  private async syncSavedStatus(): Promise<void> {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        this.config = JSON.parse(raw);
-        if (this.config.login && this.config.serverName) {
-          this.connected = true;
-          this.setupActiveAccount();
-        }
+      const res = await fetch('/api/brokers/saved', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const entry = data?.brokers?.metatrader5;
+      if (entry?.configured) {
+        this.config = { login: entry.accountNumber || 'Saved', environment: entry.environment || 'demo' };
+        this.connected = true;
+        this.setupActiveAccount();
       }
     } catch {
-      /* ignore */
+      /* offline or unauthenticated */
     }
   }
 
@@ -129,12 +128,12 @@ export class MetaTrader5Adapter implements BrokerAdapter {
       id: `mt5-${this.config.login || 'primary'}`,
       handle: `mt5-handle-${this.config.login || 'primary'}`,
       brokerId: 'metatrader5',
-      accountNumber: this.config.login || '50123456',
-      name: `${this.config.serverName || 'MT5 Server'} (${isLive ? 'Live' : 'Demo'})`,
+      accountNumber: this.config.login || '00000000',
+      name: `${this.config.serverName || 'MT5 Server'} (${isLive ? 'Live' : 'Demo'} Preview)`,
       environment: isLive ? 'live' : 'demo',
       currency: 'USD',
       balance: isLive ? 100000 : 10000,
-      balanceFormatted: isLive ? '$100,000.00' : '$10,000.00',
+      balanceFormatted: isLive ? 'Sim $100,000.00' : 'Sim $10,000.00',
       equity: isLive ? 100000 : 10000,
       tradingEnabled: !isLive,
     };
@@ -144,42 +143,40 @@ export class MetaTrader5Adapter implements BrokerAdapter {
     if (!credentials.login || !credentials.serverName) {
       throw new Error('MT5 Server and Account Login are required');
     }
-    this.config = { ...credentials, environment: env || credentials.environment || 'demo' };
+    const nextConfig = { ...credentials, environment: env || credentials.environment || 'demo' };
+    const res = await fetch('/api/brokers/save', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'metatrader5', credentials: nextConfig }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to save MT5 configuration (${res.status})`);
+    }
+    this.config = { login: nextConfig.login, serverName: nextConfig.serverName, environment: nextConfig.environment };
     this.connected = true;
     this.setupActiveAccount();
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.config));
-      await fetch('/api/brokers/save', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'metatrader5', credentials: this.config }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public async disconnect(): Promise<void> {
+    const res = await fetch('/api/brokers/disconnect', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'metatrader5' }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to disconnect MT5 (${res.status})`);
+    }
     this.connected = false;
     this.config = {};
     this.activeAccount = null;
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      await fetch('/api/brokers/disconnect', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'metatrader5' }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public isConnected(): boolean {

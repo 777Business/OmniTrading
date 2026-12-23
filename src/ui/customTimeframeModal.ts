@@ -5,7 +5,7 @@
  * Ticks (e.g., 50T, 100T, 500T), Seconds (1S, 5S, 15S), Minutes (2m, 3m, 12m),
  * Hours (2h, 6h, 8h, 12h), Days (2D, 3D), and Range bars (5R, 10R).
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -48,17 +48,18 @@ export function openCustomTimeframeModal(onApply: (canonical: string) => void): 
 
   const backdrop = document.createElement('div');
   backdrop.id = 'omni-custom-tf-modal';
+  backdrop.className = 'ct-overlay omni-modal';
   backdrop.style.cssText = `
     position: fixed;
     inset: 0;
-    z-index: 100000;
-    background: rgba(0, 0, 0, 0.75);
+    z-index: 1000;
+    background: rgba(4, 7, 10, 0.72);
     backdrop-filter: blur(5px);
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: #e2e8f0;
+    color: var(--vela-fg, var(--ct-text));
   `;
 
   const modal = document.createElement('div');
@@ -150,7 +151,23 @@ export function openCustomTimeframeModal(onApply: (canonical: string) => void): 
   backdrop.appendChild(modal);
   document.body.appendChild(backdrop);
 
-  const close = () => backdrop.remove();
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    } else if (e.key === 'Enter' && document.activeElement === valInput) {
+      e.preventDefault();
+      const n = Math.max(1, parseInt(valInput.value, 10) || 1);
+      const canonical = getCanonical(n, selectedUnit);
+      close();
+      onApply(canonical);
+    }
+  };
+  const close = () => {
+    window.removeEventListener('keydown', onKey);
+    backdrop.remove();
+  };
+  window.addEventListener('keydown', onKey);
   modal.querySelector('#omni-ctf-close')?.addEventListener('click', close);
   modal.querySelector('#omni-ctf-cancel')?.addEventListener('click', close);
   backdrop.addEventListener('click', (e) => {

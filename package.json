@@ -21,16 +21,16 @@
     "financial-charts",
     "paper-trading"
   ],
-  "author": "777Business",
+  "author": "Vassity",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/777Business/OmniTrading.git"
+    "url": "https://github.com/Vassity/OmniTrading.git"
   },
   "bugs": {
-    "url": "https://github.com/777Business/OmniTrading/issues"
+    "url": "https://github.com/Vassity/OmniTrading/issues"
   },
-  "homepage": "https://github.com/777Business/OmniTrading#readme",
+  "homepage": "https://github.com/Vassity/OmniTrading#readme",
   "dependencies": {
     "@luxalgo/vela": "0.10.1",
     "ws": "^8.18.0"

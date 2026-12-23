@@ -4,7 +4,7 @@
  * Renders real-time spread lines, bid/ask price badges, and spread zone
  * directly on the active chart canvas with sub-pixel coordinate projection.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

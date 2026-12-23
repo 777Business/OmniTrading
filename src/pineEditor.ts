@@ -43,7 +43,7 @@ export class PineScriptEditor {
     modal.style.cssText = `
       position: fixed;
       inset: 0;
-      z-index: 99999;
+      z-index: 1000;
       background: rgba(0, 0, 0, 0.75);
       backdrop-filter: blur(6px);
       display: flex;
@@ -112,7 +112,7 @@ export class PineScriptEditor {
           <option value="new">+ New Indicator</option>
         </select>
         <label style="font-size: 12px; font-weight: 600; color: #94a3b8; margin-left: 10px;">Name:</label>
-        <input type="text" class="input-name" placeholder="Indicator Name" value="${initialName || 'My Custom Indicator'}" style="background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 12px; font-size: 13px; width: 220px; outline: none;" />
+        <input type="text" class="input-name" placeholder="Indicator Name" value="${String(initialName || 'My Custom Indicator').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))}" style="background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 12px; font-size: 13px; width: 220px; outline: none;" />
       </div>
       <div style="display: flex; align-items: center; gap: 8px;">
         <button type="button" class="btn-template" style="background: rgba(255, 255, 255, 0.05); color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;">Reset Template</button>
@@ -142,7 +142,7 @@ export class PineScriptEditor {
           To keep OmniTrading 100% MIT-licensed, Pine Script execution is an optional user add-on. Run <code style="background: rgba(0,0,0,0.4); padding: 2px 6px; border-radius: 4px; color: #f8fafc;">npm run add:pine</code> in your terminal to enable execution.
         </div>
       </div>
-      <a href="https://github.com/777Business/OmniTrading#optional-pine-script-add-on" target="_blank" rel="noopener noreferrer" style="white-space: nowrap; font-size: 12px; color: #38bdf8; text-decoration: underline; font-weight: 600;">Setup Instructions ↗</a>
+      <a href="https://github.com/Vassity/OmniTrading#optional-pine-script-add-on" target="_blank" rel="noopener noreferrer" style="white-space: nowrap; font-size: 12px; color: #38bdf8; text-decoration: underline; font-weight: 600;">Setup Instructions ↗</a>
     `;
 
     const editorContainer = document.createElement('div');
@@ -420,7 +420,10 @@ export class PineScriptEditor {
       try {
         const res = await fetch('/api/indicators', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+          },
           body: JSON.stringify({ name, code, filename }),
         });
 

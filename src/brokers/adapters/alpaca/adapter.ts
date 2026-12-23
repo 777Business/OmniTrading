@@ -5,7 +5,7 @@
  * Supports Alpaca Paper Trading sandbox (free unlimited simulation)
  * and Alpaca Live Brokerage.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -22,8 +22,6 @@ import type {
   BrokerEnvironment,
 } from '../../types';
 import { UniversalMarketDataProvider } from '../paper/universalProvider';
-
-const STORAGE_KEY = 'omni-broker-alpaca';
 
 export class AlpacaAdapter implements BrokerAdapter {
   public readonly id = 'alpaca';
@@ -90,21 +88,22 @@ export class AlpacaAdapter implements BrokerAdapter {
 
   constructor() {
     this.dataProvider = new UniversalMarketDataProvider();
-    this.loadSaved();
+    void this.syncSavedStatus();
   }
 
-  private loadSaved(): void {
+  private async syncSavedStatus(): Promise<void> {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        this.config = JSON.parse(raw);
-        if (this.config.apiKeyId) {
-          this.connected = true;
-          this.setupActiveAccount();
-        }
+      const res = await fetch('/api/brokers/saved', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const entry = data?.brokers?.alpaca;
+      if (entry?.configured) {
+        this.config = { environment: entry.environment || 'paper' };
+        this.connected = true;
+        this.setupActiveAccount();
       }
     } catch {
-      /* ignore */
+      /* offline or unauthenticated */
     }
   }
 
@@ -115,11 +114,11 @@ export class AlpacaAdapter implements BrokerAdapter {
       handle: `alpaca-handle-${isLive ? 'live' : 'paper'}`,
       brokerId: 'alpaca',
       accountNumber: isLive ? 'ALPACA-LIVE-01' : 'ALPACA-PAPER-01',
-      name: isLive ? 'Alpaca Live Trading' : 'Alpaca Paper Trading',
+      name: isLive ? 'Alpaca Live (Simulated Preview)' : 'Alpaca Paper (Simulated Preview)',
       environment: isLive ? 'live' : 'paper',
       currency: 'USD',
       balance: 100000,
-      balanceFormatted: '$100,000.00',
+      balanceFormatted: 'Sim $100,000.00',
       equity: 100000,
       tradingEnabled: !isLive,
     };
@@ -127,42 +126,40 @@ export class AlpacaAdapter implements BrokerAdapter {
 
   public async connect(credentials: Record<string, any>, env: BrokerEnvironment): Promise<void> {
     if (!credentials.apiKeyId) throw new Error('Alpaca API Key ID is required');
-    this.config = { ...credentials, environment: env || credentials.environment || 'paper' };
+    const nextConfig = { ...credentials, environment: env || credentials.environment || 'paper' };
+    const res = await fetch('/api/brokers/save', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'alpaca', credentials: nextConfig }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to save Alpaca credentials (${res.status})`);
+    }
+    this.config = { environment: nextConfig.environment };
     this.connected = true;
     this.setupActiveAccount();
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.config));
-      await fetch('/api/brokers/save', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'alpaca', credentials: this.config }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public async disconnect(): Promise<void> {
+    const res = await fetch('/api/brokers/disconnect', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'alpaca' }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to disconnect Alpaca (${res.status})`);
+    }
     this.connected = false;
     this.config = {};
     this.activeAccount = null;
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      await fetch('/api/brokers/disconnect', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'alpaca' }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public isConnected(): boolean {

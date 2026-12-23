@@ -17,14 +17,15 @@ OmniTrading is broker-neutral. If your favorite broker or exchange provides a pu
 
 ### 2. Fixing Bugs & Improving UX
 - Fork the repository and create a feature branch (`git checkout -b feature/my-feature`).
-- Run the unit tests (`npm test`) before submitting a pull request.
+- Run the unit tests (`npm test`) and build (`npm run build`) before submitting a pull request.
+- Never store broker secrets or tokens in browser `localStorage` or commit personal paths/credentials.
 - Ensure that Vela's attribution and watermark are never modified or obscured.
 - Keep pull requests focused on a single change.
 
 ## Development Setup
 
 ```bash
-git clone https://github.com/777Business/OmniTrading.git
+git clone https://github.com/Vassity/OmniTrading.git
 cd OmniTrading
 npm install
 npm run build

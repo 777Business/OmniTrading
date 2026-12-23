@@ -4,7 +4,7 @@
  * Implements Vela's DataProvider interface for Forex pairs, Commodities (Gold, Oil, Silver),
  * Cryptocurrencies, and US Equities. Serves historical candlestick bars and real-time live ticks.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

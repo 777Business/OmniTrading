@@ -165,8 +165,8 @@ export function loadLayout(
 
     try {
       (workspace as any).persistNow?.();
-      if (typeof (window as any).__velaAutoSave === 'function') {
-        (window as any).__velaAutoSave();
+      if (typeof (window as any).__omniAutoSave === 'function') {
+        (window as any).__omniAutoSave();
       }
     } catch {}
 
@@ -218,8 +218,8 @@ export function applyCleanView(workspace: VelaWorkspace, target: 'active' | 'all
 
   try {
     (workspace as any).persistNow?.();
-    if (typeof (window as any).__velaAutoSave === 'function') {
-      (window as any).__velaAutoSave();
+    if (typeof (window as any).__omniAutoSave === 'function') {
+      (window as any).__omniAutoSave();
     }
   } catch {}
 }
@@ -242,8 +242,8 @@ export function toggleGridlines(workspace: VelaWorkspace): boolean {
     });
     try {
       (workspace as any).persistNow?.();
-      if (typeof (window as any).__velaAutoSave === 'function') {
-        (window as any).__velaAutoSave();
+      if (typeof (window as any).__omniAutoSave === 'function') {
+        (window as any).__omniAutoSave();
       }
     } catch {}
     return next;
@@ -474,8 +474,8 @@ export function addChartCell(
 
     try {
       ws.persistNow?.();
-      if (typeof (window as any).__velaAutoSave === 'function') {
-        (window as any).__velaAutoSave();
+      if (typeof (window as any).__omniAutoSave === 'function') {
+        (window as any).__omniAutoSave();
       }
     } catch {}
 
@@ -655,8 +655,8 @@ export function closeCell(
 
     try {
       ws.persistNow?.();
-      if (typeof (window as any).__velaAutoSave === 'function') {
-        (window as any).__velaAutoSave();
+      if (typeof (window as any).__omniAutoSave === 'function') {
+        (window as any).__omniAutoSave();
       }
     } catch {}
 
@@ -770,8 +770,8 @@ export function applyQuadThemePaletteLayout(
 
     try {
       ws.persistNow?.();
-      if (typeof (window as any).__velaAutoSave === 'function') {
-        (window as any).__velaAutoSave();
+      if (typeof (window as any).__omniAutoSave === 'function') {
+        (window as any).__omniAutoSave();
       }
     } catch {}
 
@@ -855,8 +855,8 @@ export function applyOrderFlowQuadLayout(
 
     try {
       ws.persistNow?.();
-      if (typeof (window as any).__velaAutoSave === 'function') {
-        (window as any).__velaAutoSave();
+      if (typeof (window as any).__omniAutoSave === 'function') {
+        (window as any).__omniAutoSave();
       }
     } catch {}
 

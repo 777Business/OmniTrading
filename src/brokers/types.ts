@@ -4,7 +4,7 @@
  * Defines the standard interface for connecting brokers, exchanges,
  * and data providers to the OmniTrading platform.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

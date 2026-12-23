@@ -1,12 +1,25 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 
-const CHROMIUM_PATH = '/usr/bin/chromium';
-const PORT = 9222;
-const APP_URL = 'http://127.0.0.1:8787';
-const ARTIFACT_DIR = '/home/shadow/.gemini/antigravity/brain/65cfee9b-c97b-40ea-9aa8-1bfc9fd5ef18';
+const PORT = Number(process.env.OMNI_CDP_PORT || 9222);
+const APP_URL = process.env.OMNI_APP_URL || 'http://127.0.0.1:8787';
+const OUTPUT_DIR = path.resolve(process.env.OMNI_SCREENSHOT_DIR || path.join('docs', 'images'));
+
+function findChromium() {
+  if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) {
+    return process.env.CHROMIUM_PATH;
+  }
+  for (const bin of ['chromium', 'chromium-browser', 'google-chrome', 'microsoft-edge']) {
+    const res = spawnSync('which', [bin], { encoding: 'utf8' });
+    if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
+  }
+  for (const candidate of ['/usr/bin/chromium', '/usr/bin/google-chrome', '/snap/bin/chromium']) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  throw new Error('Could not find Chromium/Chrome binary. Set CHROMIUM_PATH env var.');
+}
 
 async function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -15,171 +28,139 @@ async function sleep(ms) {
 async function fetchJson(url) {
   const res = await fetch(url);
   const text = await res.text();
-  try {
-    return JSON.parse(text);
-  } catch (err) {
-    console.error(`Failed to parse JSON from ${url}:`, text);
-    throw err;
-  }
+  return JSON.parse(text);
 }
 
 async function run() {
-  console.log('[screenshot-script] Launching headless chromium with target URL...');
-  const browserProc = spawn(CHROMIUM_PATH, [
-    '--headless=new',
-    '--no-sandbox',
-    '--disable-gpu',
-    '--disable-dev-shm-usage',
-    `--remote-debugging-port=${PORT}`,
-    '--window-size=1920,1080',
-    APP_URL,
-  ], { stdio: 'ignore' });
+  fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+  const chromiumPath = findChromium();
+  console.log(`[screenshot] Using browser: ${chromiumPath}`);
+  console.log(`[screenshot] Target URL: ${APP_URL}`);
+  console.log(`[screenshot] Output dir: ${OUTPUT_DIR}`);
 
-  // Wait for CDP to be ready
-  let targets = null;
-  for (let i = 0; i < 30; i++) {
-    await sleep(300);
-    try {
-      targets = await fetchJson(`http://127.0.0.1:${PORT}/json/list`);
-      if (Array.isArray(targets) && targets.length > 0) break;
-    } catch {}
-  }
+  const browserProc = spawn(
+    chromiumPath,
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      `--remote-debugging-port=${PORT}`,
+      '--window-size=1920,1080',
+      APP_URL,
+    ],
+    { stdio: 'ignore' },
+  );
 
-  if (!Array.isArray(targets) || targets.length === 0) {
-    console.error('[screenshot-script] Failed to find page target in Chromium');
-    browserProc.kill();
-    process.exit(1);
-  }
+  let ws;
+  try {
+    let targets = null;
+    for (let i = 0; i < 40; i++) {
+      await sleep(300);
+      try {
+        targets = await fetchJson(`http://127.0.0.1:${PORT}/json/list`);
+        if (Array.isArray(targets) && targets.length > 0) break;
+      } catch {
+        /* waiting for CDP */
+      }
+    }
 
-  const pageTarget = targets.find((t) => t.type === 'page') || targets[0];
-  console.log('[screenshot-script] Connected to target page:', pageTarget.url);
+    if (!Array.isArray(targets) || targets.length === 0) {
+      throw new Error('Failed to find page target in headless Chromium');
+    }
 
-  const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
-  await new Promise((resolve) => ws.once('open', resolve));
-
-  let reqId = 1;
-  const send = (method, params = {}) => {
-    return new Promise((resolve, reject) => {
-      const id = reqId++;
-      const handler = (msg) => {
-        const data = JSON.parse(msg.toString());
-        if (data.id === id) {
-          ws.off('message', handler);
-          if (data.error) reject(new Error(JSON.stringify(data.error)));
-          else resolve(data.result);
-        }
-      };
-      ws.on('message', handler);
-      ws.send(JSON.stringify({ id, method, params }));
+    const pageTarget = targets.find((t) => t.type === 'page') || targets[0];
+    ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.once('open', resolve);
+      ws.once('error', reject);
     });
-  };
 
-  await send('Page.enable');
-  await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', {
-    width: 1920,
-    height: 1080,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
-
-  console.log('[screenshot-script] Waiting 5 seconds for chart and market data to render...');
-  await sleep(5000);
-
-  // Take Screenshot 1: Default view showing clean topbar and side menu bar
-  console.log('[screenshot-script] Capturing default clean view with side menu...');
-  let shot = await send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join(ARTIFACT_DIR, 'screenshot_1_default.png'), Buffer.from(shot.data, 'base64'));
-
-  // Test adding charts up to 8
-  console.log('[screenshot-script] Adding charts up to 8...');
-  const addResult = await send('Runtime.evaluate', {
-    expression: `
-      (async () => {
-        if (!window.layoutManager || !window.workspace) return { error: 'no workspace' };
-        for (let i = 0; i < 7; i++) {
-          window.layoutManager.addChartCell(window.workspace);
-          await new Promise(r => setTimeout(r, 200));
-        }
-        return {
-          cellCount: window.workspace.order ? window.workspace.order.length : 0,
-          layout: window.workspace.layout ? window.workspace.layout.name : null
+    let reqId = 1;
+    const send = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const id = reqId++;
+        const handler = (msg) => {
+          const data = JSON.parse(msg.toString());
+          if (data.id === id) {
+            ws.off('message', handler);
+            if (data.error) reject(new Error(JSON.stringify(data.error)));
+            else resolve(data.result);
+          }
         };
-      })()
-    `,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  console.log('[screenshot-script] 8-chart add result:', addResult.result?.value);
-  await sleep(1500);
+        ws.on('message', handler);
+        ws.send(JSON.stringify({ id, method, params }));
+      });
 
-  shot = await send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join(ARTIFACT_DIR, 'screenshot_8_charts.png'), Buffer.from(shot.data, 'base64'));
+    const capture = async (filename) => {
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      const outPath = path.join(OUTPUT_DIR, filename);
+      fs.writeFileSync(outPath, Buffer.from(shot.data, 'base64'));
+      console.log(`[screenshot] Saved ${outPath}`);
+    };
 
-  // Test closing 1 chart (should result in exactly 7 charts)
-  console.log('[screenshot-script] Closing 1 chart from 8...');
-  const closeResult = await send('Runtime.evaluate', {
-    expression: `
-      (async () => {
-        if (!window.layoutManager || !window.workspace) return { error: 'no workspace' };
-        const order = window.workspace.order || [];
-        const lastCellId = order[order.length - 1];
-        window.layoutManager.closeCell(window.workspace, lastCellId);
-        await new Promise(r => setTimeout(r, 300));
-        return {
-          cellCount: window.workspace.order ? window.workspace.order.length : 0,
-          layout: window.workspace.layout ? window.workspace.layout.name : null
-        };
-      })()
-    `,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  console.log('[screenshot-script] 7-chart close result:', closeResult.result?.value);
-  await sleep(1500);
+    const evalJs = async (expression) => {
+      await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    };
 
-  shot = await send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join(ARTIFACT_DIR, 'screenshot_7_charts.png'), Buffer.from(shot.data, 'base64'));
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: 1920,
+      height: 1080,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
 
-  // Switch to Quad Layout
-  console.log('[screenshot-script] Applying Order Flow Quad Layout...');
-  await send('Runtime.evaluate', {
-    expression: `
-      if (window.layoutManager && window.layoutManager.applyOrderFlowQuadLayout && window.workspace) {
-        window.layoutManager.applyOrderFlowQuadLayout(window.workspace);
-      }
-    `,
-  });
+    await sleep(5000);
 
-  await sleep(3000);
+    // Dismiss first-run risk disclaimer cleanly so screenshots show the workspace
+    await evalJs(`
+      localStorage.setItem('omni-risk-disclaimer-accepted', 'true');
+      document.querySelector('.btn-accept-risk')?.click();
+    `);
+    await sleep(800);
 
-  console.log('[screenshot-script] Capturing Order Flow Quad Layout...');
-  shot = await send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join(ARTIFACT_DIR, 'screenshot_orderflow_quad.png'), Buffer.from(shot.data, 'base64'));
+    // 1. Hero: Default 4-chart quad layout (Paper Trading only)
+    await capture('omni-trading-4charts.png');
 
-  // Open Footprint Settings Modal
-  console.log('[screenshot-script] Opening Footprint Settings modal...');
-  await send('Runtime.evaluate', {
-    expression: `
-      if (typeof window.__openFootprintSettings === 'function') {
-        window.__openFootprintSettings();
-      }
-    `,
-  });
+    // 2. Order Flow Quad Layout
+    await evalJs(`window.layoutManager?.applyOrderFlowQuadLayout?.(window.workspace);`);
+    await sleep(3000);
+    await capture('omni-trading-orderflow-quad.png');
 
-  await sleep(1000);
+    // 3. Footprint Settings Modal
+    await evalJs(`window.__openFootprintSettings?.();`);
+    await sleep(800);
+    await capture('omni-trading-footprint-settings.png');
+    await evalJs(`document.getElementById('omni-footprint-settings-modal')?.remove(); document.querySelectorAll('.ct-overlay').forEach(el => el.remove());`);
 
-  console.log('[screenshot-script] Capturing Footprint Settings modal...');
-  shot = await send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join(ARTIFACT_DIR, 'screenshot_footprint_settings.png'), Buffer.from(shot.data, 'base64'));
+    // 4. Broker Connection Modal (Paper Trading + Neutral Broker Catalog)
+    await evalJs(`document.querySelector('.omni-broker-chip')?.click();`);
+    await sleep(1000);
+    await capture('omni-trading-broker-modal.png');
+    await evalJs(`document.getElementById('omni-broker-modal')?.remove();`);
 
-  console.log('[screenshot-script] Screenshots captured successfully!');
-  ws.close();
-  browserProc.kill();
-  process.exit(0);
+    // 5. Pine Script Editor Modal
+    await evalJs(`window.__openPineEditor?.();`);
+    await sleep(800);
+    await capture('omni-trading-pine-editor.png');
+    await evalJs(`document.querySelector('.vela-pine-editor-overlay')?.remove();`);
+
+    // 6. Alerts Modal
+    await evalJs(`document.querySelector('[data-action-id="alerts"]')?.click();`);
+    await sleep(800);
+    await capture('omni-trading-alerts.png');
+    await evalJs(`document.querySelectorAll('.ct-overlay').forEach(el => el.remove());`);
+
+    console.log('[screenshot] All Paper-Trading screenshots captured.');
+  } finally {
+    try { ws?.close(); } catch { /* ignore */ }
+    try { browserProc.kill(); } catch { /* ignore */ }
+  }
 }
 
 run().catch((err) => {
-  console.error('[screenshot-script] Error:', err);
+  console.error('[screenshot] Error:', err);
   process.exit(1);
 });

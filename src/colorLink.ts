@@ -178,7 +178,6 @@ export function setCellColorGroup(
 }
 
 const LINK_ICON_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 10.5 4.5 12.5a2.828 2.828 0 1 1-4-4l2-2a2.828 2.828 0 0 1 4 0"/><path d="M9.5 5.5l2-2a2.828 2.828 0 1 1 4 4l-2 2a2.828 2.828 0 0 1-4 0"/><line x1="5.5" y1="10.5" x2="10.5" y2="5.5"/></svg>`;
-const UNLINKED_ICON_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="14" y2="14"/><path d="M6.5 10.5 4.5 12.5a2.828 2.828 0 1 1-4-4l2-2"/><path d="M9.5 5.5l2-2a2.828 2.828 0 1 1 4 4l-2 2"/></svg>`;
 
 export function renderColorLinkBadge(
   cell: any,
@@ -208,13 +207,13 @@ export function renderColorLinkBadge(
 
 export function updateBadgeElement(btn: HTMLElement, grp: ColorGroup): void {
   const isNone = grp.id === 'none';
-  btn.style.color = isNone ? '#e2e8f0' : grp.hex;
-  btn.style.borderColor = isNone ? 'rgba(255, 255, 255, 0.16)' : grp.borderHex;
-  btn.style.backgroundColor = isNone ? 'rgba(255, 255, 255, 0.08)' : `color-mix(in srgb, ${grp.hex} 22%, rgba(20, 24, 33, 0.95))`;
+  btn.style.color = isNone ? 'var(--vela-fg, #cbd5e1)' : grp.hex;
+  btn.style.borderColor = isNone ? 'var(--vela-border, rgba(255, 255, 255, 0.16))' : grp.borderHex;
+  btn.style.backgroundColor = isNone ? 'rgba(148, 163, 184, 0.12)' : `color-mix(in srgb, ${grp.hex} 20%, transparent)`;
 
   btn.innerHTML = `
     <span class="omni-link-dot" style="background:${isNone ? '#94a3b8' : grp.hex}; ${isNone ? 'opacity:0.95;' : 'box-shadow: 0 0 6px ' + grp.hex + ';' }"></span>
-    <span class="omni-link-svg" style="color:${isNone ? '#e2e8f0' : grp.hex};">${LINK_ICON_SVG}</span>
+    <span class="omni-link-svg" style="color:${isNone ? 'var(--vela-fg, #cbd5e1)' : grp.hex};">${LINK_ICON_SVG}</span>
   `;
 }
 
@@ -263,6 +262,22 @@ export function openColorPickerPopover(
     </div>
   `;
 
+  const cleanupPopover = () => {
+    document.removeEventListener('pointerdown', onDocClick);
+    window.removeEventListener('keydown', onKeyDown);
+    popover.remove();
+  };
+
+  const onDocClick = (e: MouseEvent) => {
+    if (!popover.contains(e.target as Node) && !anchorEl.contains(e.target as Node)) {
+      cleanupPopover();
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') cleanupPopover();
+  };
+
   popover.querySelectorAll('.omni-color-item').forEach((item) => {
     item.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -270,18 +285,12 @@ export function openColorPickerPopover(
       if (groupId) {
         setCellColorGroup(workspace, cellId, groupId, onToast);
       }
-      popover.remove();
+      cleanupPopover();
     });
   });
 
   document.body.appendChild(popover);
-
-  const onDocClick = (e: MouseEvent) => {
-    if (!popover.contains(e.target as Node) && !anchorEl.contains(e.target as Node)) {
-      popover.remove();
-      document.removeEventListener('pointerdown', onDocClick);
-    }
-  };
+  window.addEventListener('keydown', onKeyDown);
 
   setTimeout(() => {
     document.addEventListener('pointerdown', onDocClick);

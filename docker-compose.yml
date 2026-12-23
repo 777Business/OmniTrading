@@ -13,6 +13,7 @@ services:
     environment:
       - HOST=0.0.0.0
       - PORT=8787
+      - OMNI_CONFIG_DIR=/app/.config/omni-trading
       # Replace with a strong secret token before deploying:
       - OMNI_AUTH_TOKEN=change-me-to-a-secure-random-token
     volumes:

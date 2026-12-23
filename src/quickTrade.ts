@@ -12,7 +12,7 @@
  * - Precision stepper for fractional and standard lot sizes
  * - Draggable with position persistence
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -482,7 +482,7 @@ export class QuickTradeWidget {
 
     const modal = document.createElement('div');
     modal.className = 'omni-trade-confirm-modal ct-overlay';
-    modal.style.zIndex = '999999';
+    modal.style.zIndex = '1000';
 
     const sideLabel = params.side.toUpperCase();
     const sideColor = params.side === 'buy' ? '#089981' : '#f23645';

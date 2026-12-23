@@ -4,7 +4,7 @@
  * Runs OmniTrading on Windows, macOS, and Linux using pure Node.js.
  * Automatically compiles the application bundle if dist/app.js is missing.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 

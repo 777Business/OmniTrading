@@ -1,6 +1,7 @@
 # Dependencies & build
 node_modules/
 dist/
+dist/pine-engine.js
 
 # User custom indicators (keep personal indicators private)
 custom-indicators/
@@ -16,11 +17,16 @@ auth.json
 # Runtime data & logs
 *.log
 *.tmp
+*.bak
+*.orig
 server.log
 data/
 credentials/
 .omni-trading/
+scripts/output/
 
-# OS metadata
+# Editors & OS metadata
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db

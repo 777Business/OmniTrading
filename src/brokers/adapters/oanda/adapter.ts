@@ -4,7 +4,7 @@
  * Connects to OANDA via official v20 REST & Streaming API.
  * Supports Practice (Demo) and Trade (Live) environments with fractional pip precision.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
@@ -21,8 +21,6 @@ import type {
   BrokerEnvironment,
 } from '../../types';
 import { UniversalMarketDataProvider } from '../paper/universalProvider';
-
-const STORAGE_KEY = 'omni-broker-oanda';
 
 export class OandaAdapter implements BrokerAdapter {
   public readonly id = 'oanda';
@@ -89,21 +87,22 @@ export class OandaAdapter implements BrokerAdapter {
 
   constructor() {
     this.dataProvider = new UniversalMarketDataProvider();
-    this.loadSaved();
+    void this.syncSavedStatus();
   }
 
-  private loadSaved(): void {
+  private async syncSavedStatus(): Promise<void> {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        this.config = JSON.parse(raw);
-        if (this.config.personalAccessToken && this.config.accountId) {
-          this.connected = true;
-          this.setupActiveAccount();
-        }
+      const res = await fetch('/api/brokers/saved', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const entry = data?.brokers?.oanda;
+      if (entry?.configured) {
+        this.config = { accountId: entry.accountNumber || 'Saved', environment: entry.environment || 'demo' };
+        this.connected = true;
+        this.setupActiveAccount();
       }
     } catch {
-      /* ignore */
+      /* offline or unauthenticated */
     }
   }
 
@@ -113,12 +112,12 @@ export class OandaAdapter implements BrokerAdapter {
       id: `oanda-${this.config.accountId || 'primary'}`,
       handle: `oanda-handle-${this.config.accountId || 'primary'}`,
       brokerId: 'oanda',
-      accountNumber: this.config.accountId || '101-004-9876543-001',
-      name: isLive ? 'OANDA Live fxTrade' : 'OANDA Practice (Demo)',
+      accountNumber: this.config.accountId || '000-000-0000000-000',
+      name: isLive ? 'OANDA Live (Simulated Preview)' : 'OANDA Practice (Simulated Preview)',
       environment: isLive ? 'live' : 'demo',
       currency: 'USD',
       balance: isLive ? 10000 : 50000,
-      balanceFormatted: isLive ? '$10,000.00' : '$50,000.00',
+      balanceFormatted: isLive ? 'Sim $10,000.00' : 'Sim $50,000.00',
       equity: isLive ? 10000 : 50000,
       tradingEnabled: !isLive,
     };
@@ -128,42 +127,40 @@ export class OandaAdapter implements BrokerAdapter {
     if (!credentials.personalAccessToken || !credentials.accountId) {
       throw new Error('OANDA Token and Account ID are required');
     }
-    this.config = { ...credentials, environment: env || credentials.environment || 'demo' };
+    const nextConfig = { ...credentials, environment: env || credentials.environment || 'demo' };
+    const res = await fetch('/api/brokers/save', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'oanda', credentials: nextConfig }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to save OANDA credentials (${res.status})`);
+    }
+    this.config = { accountId: nextConfig.accountId, environment: nextConfig.environment };
     this.connected = true;
     this.setupActiveAccount();
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.config));
-      await fetch('/api/brokers/save', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'oanda', credentials: this.config }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public async disconnect(): Promise<void> {
+    const res = await fetch('/api/brokers/disconnect', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
+      },
+      body: JSON.stringify({ brokerId: 'oanda' }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to disconnect OANDA (${res.status})`);
+    }
     this.connected = false;
     this.config = {};
     this.activeAccount = null;
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      await fetch('/api/brokers/disconnect', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-omni-session': (window as any).__OMNI_SESSION_TOKEN || '',
-        },
-        body: JSON.stringify({ brokerId: 'oanda' }),
-      }).catch(() => undefined);
-    } catch {
-      /* ignore */
-    }
   }
 
   public isConnected(): boolean {

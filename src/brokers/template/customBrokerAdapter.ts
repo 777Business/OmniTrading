@@ -10,7 +10,7 @@
  * 3. The OmniTrading UI will automatically discover your adapter,
  *    render its credentials form, and handle account switching.
  *
- * Copyright (c) 2026 777Business
+ * Copyright (c) 2026 Vassity
  * Licensed under the MIT License.
  */
 
